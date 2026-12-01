@@ -12,33 +12,113 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 import os
+
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Values already present in the process environment take precedence over .env.
 load_dotenv(BASE_DIR / ".env")
+
+
+# ---------------------------------------------------------------------------
+# Environment helpers
+#
+# Problems are collected in _config_errors and reported together by
+# _raise_if_config_errors(). Error messages name variables only and never
+# include their values, so secrets cannot leak into logs or terminals.
+# ---------------------------------------------------------------------------
+
+_config_errors = []
+
+_TRUE_VALUES = {"1", "true", "yes", "on"}
+_FALSE_VALUES = {"0", "false", "no", "off", ""}
+_PLACEHOLDER_MARKERS = ("replace_with", "changeme", "change_me", "change-me")
+
+
+def _is_placeholder(value):
+    lowered = value.lower()
+    return any(marker in lowered for marker in _PLACEHOLDER_MARKERS)
+
+
+def _env_bool(name, default=False):
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    value = raw.strip().lower()
+    if value in _TRUE_VALUES:
+        return True
+    if value in _FALSE_VALUES:
+        return False
+    _config_errors.append(
+        f"{name} must be one of: true, false, 1, 0, yes, no, on, off."
+    )
+    return default
+
+
+def _required_env(name):
+    """Return a stripped, non-placeholder value or record a config error."""
+    value = os.getenv(name, "").strip()
+    if not value:
+        _config_errors.append(f"{name} is required but missing or empty.")
+        return ""
+    if _is_placeholder(value):
+        _config_errors.append(
+            f"{name} still contains a placeholder value from .env.example."
+        )
+        return ""
+    return value
+
+
+def _raise_if_config_errors():
+    if _config_errors:
+        details = "\n".join(f"  - {message}" for message in _config_errors)
+        raise ImproperlyConfigured(
+            "Invalid environment configuration (check backend/.env):\n"
+            f"{details}"
+        )
+
+
+# SECURITY WARNING: don't run with debug turned on in production!
+DEBUG = _env_bool("DJANGO_DEBUG", default=False)
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
+SECRET_KEY = _required_env("DJANGO_SECRET_KEY")
 
-if not SECRET_KEY:
-    raise RuntimeError("DJANGO_SECRET_KEY is missing.")
+if SECRET_KEY and not DEBUG:
+    # Mirrors the checks performed by `manage.py check --deploy`.
+    if len(SECRET_KEY) < 50 or SECRET_KEY.startswith("django-insecure-"):
+        _config_errors.append(
+            "DJANGO_SECRET_KEY is too weak for DEBUG=False "
+            "(use at least 50 random characters and do not use the "
+            "'django-insecure-' prefix)."
+        )
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
+# Hosts: localhost defaults are applied only in DEBUG mode. With DEBUG=False
+# the hosts must be listed explicitly, and the wildcard is rejected.
+_raw_allowed_hosts = os.getenv("DJANGO_ALLOWED_HOSTS", "").strip()
+if not _raw_allowed_hosts:
+    if DEBUG:
+        _raw_allowed_hosts = "localhost,127.0.0.1"
+    else:
+        _config_errors.append(
+            "DJANGO_ALLOWED_HOSTS is required when DJANGO_DEBUG is false."
+        )
 
 ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv(
-        "DJANGO_ALLOWED_HOSTS",
-        "localhost,127.0.0.1"
-    ).split(",")
-    if host.strip()
+    host.strip() for host in _raw_allowed_hosts.split(",") if host.strip()
 ]
-ALLOWED_HOSTS = []
+
+if not DEBUG and "*" in ALLOWED_HOSTS:
+    _config_errors.append(
+        "DJANGO_ALLOWED_HOSTS must not contain '*' when DJANGO_DEBUG is false."
+    )
 
 
 # Application definition
@@ -91,9 +171,9 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME"),
-        "USER": os.getenv("DB_USER"),
-        "PASSWORD": os.getenv("DB_PASSWORD"),
+        "NAME": _required_env("DB_NAME"),
+        "USER": _required_env("DB_USER"),
+        "PASSWORD": _required_env("DB_PASSWORD"),
         "HOST": os.getenv("DB_HOST", "127.0.0.1"),
         "PORT": os.getenv("DB_PORT", "5432"),
     }
@@ -139,9 +219,22 @@ STATIC_URL = 'static/'
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+#
+# Local development defaults to the console backend, which prints outgoing
+# messages to the terminal. With DEBUG=False the backend must be chosen
+# explicitly so emails are never silently discarded in production.
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+_CONSOLE_EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
+EMAIL_BACKEND = os.getenv("DJANGO_EMAIL_BACKEND", "").strip()
+if not EMAIL_BACKEND:
+    if DEBUG:
+        EMAIL_BACKEND = _CONSOLE_EMAIL_BACKEND
+    else:
+        _config_errors.append(
+            "DJANGO_EMAIL_BACKEND is required when DJANGO_DEBUG is false."
+        )
+
+
+# Fail fast, reporting every configuration problem at once.
+_raise_if_config_errors()
