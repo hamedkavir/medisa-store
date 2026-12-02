@@ -3,6 +3,7 @@ from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils.decorators import method_decorator
+from django.utils.translation import gettext_lazy as _
 from django.views.decorators.debug import sensitive_post_parameters
 
 from accounts.forms import MedisaUserChangeForm, MedisaUserCreationForm
@@ -45,10 +46,10 @@ class UserAdmin(DjangoUserAdmin):
 
     fieldsets = (
         (None, {"fields": ("phone_number", "password")}),
-        ("Personal info", {"fields": ("first_name", "last_name", "email")}),
-        ("Phone verification", {"fields": ("phone_verified_at",)}),
+        (_("اطلاعات شخصی"), {"fields": ("first_name", "last_name", "email")}),
+        (_("تأیید شماره موبایل"), {"fields": ("phone_verified_at",)}),
         (
-            "Permissions",
+            _("مجوزها"),
             {
                 "fields": (
                     "is_active",
@@ -59,7 +60,7 @@ class UserAdmin(DjangoUserAdmin):
                 ),
             },
         ),
-        ("Important dates", {"fields": ("last_login", "date_joined")}),
+        (_("تاریخ‌های مهم"), {"fields": ("last_login", "date_joined")}),
     )
     add_fieldsets = (
         (
@@ -75,7 +76,7 @@ class UserAdmin(DjangoUserAdmin):
     filter_horizontal = ("groups", "user_permissions")
 
     @admin.display(
-        description="Phone verified",
+        description=_("شماره موبایل تأیید شده"),
         boolean=True,
         ordering="phone_verified_at",
     )
@@ -101,7 +102,7 @@ class UserAdmin(DjangoUserAdmin):
         user = self.get_object(request, unquote(id))
         if user is not None and not user.is_staff:
             raise PermissionDenied(
-                "Password authentication is only available to staff accounts."
+                _("ورود با رمز عبور فقط برای حساب‌های کارمندی مجاز است.")
             )
         return super().user_change_password(request, id, *args, **kwargs)
 

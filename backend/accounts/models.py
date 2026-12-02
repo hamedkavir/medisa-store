@@ -2,13 +2,14 @@ from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import RegexValidator
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 from accounts.phone_numbers import normalize_iranian_mobile
 
 
 phone_number_validator = RegexValidator(
     regex=r"^\+[1-9]\d{7,14}$",
-    message="Enter a valid phone number in E.164 format, e.g. +989121234567.",
+    message=_("شماره موبایل باید در قالب استاندارد E.164 باشد؛ برای مثال +989121234567."),
 )
 
 

@@ -25,7 +25,7 @@ COUNTRY_CODE = "98"
 
 PHONE_NUMBER_INVALID_CODE = "invalid_phone_number"
 PHONE_NUMBER_INVALID_MESSAGE = _(
-    "Enter a valid Iranian mobile phone number, e.g. 09121234567."
+    "یک شماره موبایل معتبر ایران وارد کنید؛ برای مثال 09121234567."
 )
 
 # Persian (U+06F0-U+06F9) and Arabic-Indic (U+0660-U+0669) digits -> ASCII.

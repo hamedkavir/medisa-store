@@ -25,6 +25,7 @@ uniqueness check see them.
 
 from django import forms
 from django.contrib.auth.forms import UserChangeForm
+from django.utils.translation import gettext_lazy as _
 
 from accounts.models import User
 from accounts.phone_numbers import normalize_iranian_mobile
@@ -87,9 +88,9 @@ class MedisaUserCreationForm(NormalizedPhoneNumberMixin, forms.ModelForm):
         return user
 
 
-CUSTOMER_PASSWORD_HELP_TEXT = (
-    "Customers sign in with a mobile OTP and cannot have a password. "
-    "Enable 'Staff status' and save to allow password authentication."
+CUSTOMER_PASSWORD_HELP_TEXT = _(
+    "مشتریان با رمز یک‌بارمصرف (OTP) پیامکی وارد می‌شوند و نباید رمز عبور داشته باشند. "
+    "برای فعال‌کردن ورود با رمز عبور، وضعیت کارمند را فعال و فرم را ذخیره کنید."
 )
 
 
