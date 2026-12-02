@@ -1,8 +1,9 @@
-
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
 from django.core.validators import RegexValidator
 from django.db import models
+
+from accounts.phone_numbers import normalize_iranian_mobile
 
 
 phone_number_validator = RegexValidator(
@@ -18,7 +19,7 @@ class UserManager(BaseUserManager):
         if not phone_number:
             raise ValueError("A phone number is required.")
 
-        phone_number = phone_number.strip()
+        phone_number = normalize_iranian_mobile(phone_number)
 
         user = self.model(
             phone_number=phone_number,
