@@ -117,7 +117,7 @@ Completed, tested, committed, and pushed.
 
 - `python manage.py check` — passed.
 - `python manage.py makemigrations --check --dry-run` — no changes detected.
-- `python manage.py test accounts -v 2` — 96 tests passed.
+- All 96 tests passed in the locally executed test suite.
 - Health endpoint manually verified.
 - `git diff --check` — passed.
 - No database reset or recreation performed.
@@ -125,4 +125,26 @@ Completed, tested, committed, and pushed.
 - Its SQL was verified as a no-op.
 - Migration 0002 has not been applied to the database.
 
-## 4. Latest Git Status
+## 4. Git Status (verified locally 2026-12-02)
+
+- Branch: `main`, synchronized with `origin/main`; working tree clean.
+- Latest implementation commit: `0dd84df` (DRF API foundation and Persian localization).
+- Latest repository commit: `c5b125a` (docs: add project plan and current status). Documentation only.
+
+| Commit | Message | Task(s) (inferred from commit message) |
+|---|---|---|
+| `c4c369d` | chore: initialize MEDISA Django backend | 1 |
+| `5395832` | fix: harden Django environment configuration | 2 |
+| `aae2448` | docs: add MEDISA setup guide and backend requirements | 3 |
+| `b829c03` | feat: normalize Iranian mobile phone numbers | 4 |
+| `336c1e1` | feat: add secure phone-based user admin | 5 |
+| `0dd84df` | feat: add DRF API foundation and Persian localization | 6 and 7 |
+| `c5b125a` | docs: add project plan and current status | documentation |
+
+## 5. Migration State (verified locally 2026-12-02)
+
+- `accounts.0001_initial`: tracked in Git and applied to `medisa_db`.
+- `accounts.0002_alter_user_phone_number`: tracked in Git (committed), NOT applied to `medisa_db`.
+  Its SQL was inspected locally and is a no-op. Migration 0002 has not changed the database.
+- Migration `0002` remains pending. Its application will be revisited when the next migrations are planned.
+  No migration may be applied without explicit approval.

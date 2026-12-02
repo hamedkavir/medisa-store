@@ -33,11 +33,17 @@ MEDISA is an online store built with:
 ### Phase 1 Verification
 
 - Django system checks passed.
-- Migration consistency check passed.
-- All 96 accounts tests passed.
+- Migration consistency check passed (no model changes detected).
+- All 96 tests passed in the locally executed test suite.
 - Health endpoint verified.
-- Migration `0002_alter_user_phone_number` created and reviewed.
-- No database migration has been applied as part of Task 6 or Task 7.
+- Migration `0002_alter_user_phone_number` is committed in Git but NOT applied to the database; its SQL is a no-op.
+- No database reset, recreation, or destructive operation has been performed.
+
+## Pre-Phase 2 Decisions
+
+- Status note: migration `0002_alter_user_phone_number` remains pending (no-op SQL). Its application will be revisited when planning the next migrations. No migration is applied without explicit approval.
+- [ ] SPA CSRF strategy is an open design decision for Task 8. CORS, CSRF, cookie, and development-proxy configuration are not decided yet.
+- [ ] Define the OTP model and storage design together with Tasks 8 and 9.
 
 ## Phase 2 — Authentication and Customer Accounts
 
@@ -111,9 +117,12 @@ MEDISA is an online store built with:
 6. Avoid unrelated refactoring and unnecessary dependencies.
 7. Preserve existing functionality unless a change is explicitly planned.
 8. Keep API authentication session-based unless the architecture is deliberately reviewed and changed.
+9. Never introduce JWT or token authentication; the architecture is Django sessions + CSRF.
+10. Never commit or push without explicit instruction.
+11. Never modify the existing User model or existing migrations without explicit approval.
 
 ## Current Git Status
 
-- Main branch: `main`
-- Latest completed commit: `0dd84df`
-- Phase 1 implementation has been pushed to `origin/main`.
+- Main branch: `main` (synchronized with `origin/main`, working tree clean as of 2026-12-02).
+- Latest implementation commit: `0dd84df`.
+- Latest repository commit: `c5b125a` (documentation only).
