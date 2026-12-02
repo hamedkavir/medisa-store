@@ -1,6 +1,6 @@
 # MEDISA — Current Project Status
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
 
 ## 1. Repository and Environment
 
@@ -125,7 +125,23 @@ Completed, tested, committed, and pushed.
 - Its SQL was verified as a no-op.
 - Migration 0002 has not been applied to the database.
 
-## 4. Git Status (verified locally 2026-12-02)
+## 4. Completed Work — Phase 2, Task 8
+
+- Added `GET /api/v1/auth/csrf/` to issue the CSRF cookie and a usable token.
+- Added `GET /api/v1/auth/me/` with minimal user fields; `phone_verified` is derived from `phone_verified_at`.
+- Added `POST /api/v1/auth/logout/` using Django session logout.
+- `SessionAuthentication` remains the only authentication mechanism.
+- CSRF enforcement and session logout integration tests passed using a real Django session; staff access to `/auth/me/` is covered by tests.
+- All 102 project tests passed using the separate `test_medisa_db` database.
+- `python manage.py makemigrations --check --dry-run` reported no changes.
+- Production database `medisa_db` was not modified.
+- No commit or push has been made for Task 8.
+
+## 5. Next Work — Phase 2, Task 9
+
+OTP authentication is next: design OTP storage and flow, add request and verification endpoints, development console/mock SMS delivery, expiration and verification limits, resend cooldown and abuse protection, and establish the authenticated Django session after successful verification. Add tests for success, expiration, invalid codes, and rate limits.
+
+## 6. Git Status (last verified locally 2026-12-02)
 
 - Branch: `main`, synchronized with `origin/main`; working tree clean.
 - Latest implementation commit: `0dd84df` (DRF API foundation and Persian localization).
@@ -141,7 +157,7 @@ Completed, tested, committed, and pushed.
 | `0dd84df` | feat: add DRF API foundation and Persian localization | 6 and 7 |
 | `c5b125a` | docs: add project plan and current status | documentation |
 
-## 5. Migration State (verified locally 2026-12-02)
+## 7. Migration State (last verified locally 2026-12-02)
 
 - `accounts.0001_initial`: tracked in Git and applied to `medisa_db`.
 - `accounts.0002_alter_user_phone_number`: tracked in Git (committed), NOT applied to `medisa_db`.

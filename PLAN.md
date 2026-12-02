@@ -42,23 +42,30 @@ MEDISA is an online store built with:
 ## Pre-Phase 2 Decisions
 
 - Status note: migration `0002_alter_user_phone_number` remains pending (no-op SQL). Its application will be revisited when planning the next migrations. No migration is applied without explicit approval.
-- [ ] SPA CSRF strategy is an open design decision for Task 8. CORS, CSRF, cookie, and development-proxy configuration are not decided yet.
-- [ ] Define the OTP model and storage design together with Tasks 8 and 9.
+- [x] Same-Origin SPA architecture approved for the API; CSRF bootstrap and Django session cookies are used without CORS.
+- [ ] Define the OTP model and storage design for Task 9.
 
 ## Phase 2 — Authentication and Customer Accounts
 
 ### Task 8 — Accounts API
 
-- [ ] Login API
-- [ ] Logout API
-- [ ] Current user/profile API
-- [ ] Session-based authentication
-- [ ] CSRF protection and session security
-- [ ] API tests
+**Status: Completed**
+
+- [x] `GET /api/v1/auth/csrf/` issues the CSRF cookie and usable token.
+- [x] `GET /api/v1/auth/me/` returns minimal user details, including `phone_verified` derived from `phone_verified_at`.
+- [x] `POST /api/v1/auth/logout/` requires authentication and ends the Django session.
+- [x] SessionAuthentication remains the only authentication mechanism.
+- [x] CSRF enforcement and session logout integration tests passed.
+- [x] Staff access to `/auth/me/` is covered by tests; existing staff permissions and authentication behavior are preserved.
+- [x] All 102 project tests passed using the separate `test_medisa_db` database.
+- [x] `makemigrations --check --dry-run` reported no changes.
+- [x] Production database `medisa_db` was not modified.
+- No commit or push has been made for Task 8.
 
 ### Task 9 — OTP Authentication
 
-- [ ] Design OTP flow together with Task 8.
+- [ ] Design OTP flow to establish sessions through the Task 8 accounts API.
+- [ ] Phone/OTP login and session establishment.
 - [ ] OTP request endpoint
 - [ ] OTP verification endpoint
 - [ ] Development console/mock SMS provider
