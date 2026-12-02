@@ -1,0 +1,119 @@
+# MEDISA — Project Plan
+
+## Project Overview
+
+MEDISA is an online store built with:
+
+- **Backend:** Python, Django, Django REST Framework
+- **Database:** PostgreSQL
+- **Frontend:** React, TypeScript, Vite
+- **Authentication:** Phone number and OTP, using Django sessions
+- **Localization:** Persian (Farsi), RTL
+- **Timezone:** Asia/Tehran
+
+## Phase 1 — Backend Foundation
+
+**Status: Completed**
+
+- [x] Task 1 — Django project setup, PostgreSQL configuration, and custom phone-based User model.
+- [x] Task 2 — Environment configuration and validation.
+- [x] Task 3 — Pinned dependencies and project documentation.
+- [x] Task 4 — Iranian phone number normalization and E.164 validation.
+- [x] Task 5 — Secure phone-based Django admin and user management.
+- [x] Task 6 — Django REST Framework foundation:
+  - SessionAuthentication
+  - Global IsAuthenticated permission
+  - JSON-only responses
+  - Pagination
+  - Anonymous and authenticated throttling
+  - Versioned API namespace (`/api/v1/`)
+  - Public health endpoint (`/api/v1/health/`)
+- [x] Task 7 — Persian localization and timezone configuration.
+
+### Phase 1 Verification
+
+- Django system checks passed.
+- Migration consistency check passed.
+- All 96 accounts tests passed.
+- Health endpoint verified.
+- Migration `0002_alter_user_phone_number` created and reviewed.
+- No database migration has been applied as part of Task 6 or Task 7.
+
+## Phase 2 — Authentication and Customer Accounts
+
+### Task 8 — Accounts API
+
+- [ ] Login API
+- [ ] Logout API
+- [ ] Current user/profile API
+- [ ] Session-based authentication
+- [ ] CSRF protection and session security
+- [ ] API tests
+
+### Task 9 — OTP Authentication
+
+- [ ] Design OTP flow together with Task 8.
+- [ ] OTP request endpoint
+- [ ] OTP verification endpoint
+- [ ] Development console/mock SMS provider
+- [ ] OTP expiration and verification limits
+- [ ] Resend cooldown and abuse protection
+- [ ] Successful verification creates an authenticated session.
+- [ ] Tests for success, expiration, invalid codes, and rate limits.
+
+**Important:** Tasks 8 and 9 must be designed together because OTP verification establishes the customer's authenticated session.
+
+### Task 10 — Customer Addresses
+
+- [ ] Address model and migrations
+- [ ] Address CRUD API
+- [ ] Customer ownership and access control
+- [ ] Default address handling
+- [ ] Validation and API tests
+
+## Phase 3 — Frontend Foundation
+
+- [ ] React + TypeScript + Vite setup
+- [ ] RTL and Persian localization
+- [ ] MEDISA branding and design system
+- [ ] Routing and application layout
+- [ ] Authentication screens
+- [ ] Session handling and protected routes
+- [ ] Backend API integration
+
+## Phase 4 — Store Core
+
+- [ ] Product catalog
+- [ ] Product categories
+- [ ] Product variants
+- [ ] Inventory and stock management
+- [ ] Product search and filtering
+- [ ] Shopping cart
+- [ ] Checkout
+- [ ] Order creation and order history
+
+## Phase 5 — Commerce and Operations
+
+- [ ] Payment gateway integration
+- [ ] Shipping and delivery
+- [ ] Discounts and promotional codes
+- [ ] Content management
+- [ ] Administrative workflows
+- [ ] Production deployment and monitoring
+
+## Project Safety Rules
+
+1. Never delete, recreate, or reset the existing PostgreSQL database.
+2. Keep the real `backend/.env` private. Never commit or share its contents.
+3. Review code changes before applying them to the main project.
+4. Run relevant tests after every implementation task.
+5. Check migration changes carefully before applying them to the database.
+6. Avoid unrelated refactoring and unnecessary dependencies.
+7. Preserve existing functionality unless a change is explicitly planned.
+8. Keep API authentication session-based unless the architecture is deliberately reviewed and changed.
+
+## Current Git Status
+
+- Main branch: `main`
+- Latest completed commit: `0dd84df`
+- Phase 1 implementation has been pushed to `origin/main`.
