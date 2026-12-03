@@ -174,6 +174,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     "rest_framework",
+    "locations",
     "accounts",
 ]
 AUTH_USER_MODEL = "accounts.User"
