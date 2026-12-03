@@ -135,17 +135,61 @@ Completed, tested, committed, and pushed.
 - All 102 project tests passed using the separate `test_medisa_db` database.
 - `python manage.py makemigrations --check --dry-run` reported no changes.
 - Production database `medisa_db` was not modified.
-- No commit or push has been made for Task 8.
 
-## 5. Next Work — Phase 2, Task 9
+## 5. Completed Work — Phase 2, Task 9: OTP Authentication
 
-OTP authentication is next: design OTP storage and flow, add request and verification endpoints, development console/mock SMS delivery, expiration and verification limits, resend cooldown and abuse protection, and establish the authenticated Django session after successful verification. Add tests for success, expiration, invalid codes, and rate limits.
+Task 9 is complete across three phases:
 
-## 6. Git Status (last verified locally 2026-12-02)
+- **Phase A:** OTP challenge and throttle models, keyed HMAC digests, dedicated HMAC key validation, persistent database constraints, and seven-day history cleanup.
+- **Phase B:** SMS provider abstraction, development Console provider, Kavenegar provider, and OTP Request API.
+- **Phase C:** OTP Verify API, strict code validation, expiry and attempt limits, atomic one-time OTP consumption, customer creation/reuse, and Django session login.
 
-- Branch: `main`, synchronized with `origin/main`; working tree clean.
-- Latest implementation commit: `0dd84df` (DRF API foundation and Persian localization).
-- Latest repository commit: `c5b125a` (docs: add project plan and current status). Documentation only.
+Security and account behavior:
+
+- `SessionAuthentication` remains the only authentication mechanism; JWT is not used.
+- CSRF is explicitly enforced on the OTP request and verification endpoints.
+- Request IP and Verify IP quotas are independent.
+- Staff, superusers, and inactive users are denied OTP login.
+- A new customer is created only after successful OTP verification.
+- Successful login returns a fresh CSRF token.
+- The User model schema was not changed.
+- Kavenegar is implemented, but live SMS delivery has not been operationally verified in Production.
+
+Verification:
+
+- 35 focused OTP service and Verify API tests passed.
+- All 207 backend tests passed.
+- `makemigrations --check --dry-run --settings=config.test_settings` reported no changes.
+- `git diff --check` reported no whitespace errors; only LF/CRLF warnings.
+- Final Codex security review found no Critical, High, Medium, or Low findings.
+- Migration `0003_phoneotp_phoneotpthrottle` exists in the repository and has not been applied to the primary `medisa_db` database.
+
+## 6. Next Work — Phase 2, Task 10: Customer Addresses
+
+**Status: Not started.** Planning scope only; no implementation decisions are approved yet.
+
+Planning scope:
+
+- Design an address model related to `User`.
+- Plan create, view, edit, and delete address APIs.
+- Define ownership checks that prevent access to another customer's addresses.
+- Determine validation fields and rules appropriate for Iranian store addresses.
+- Assess whether checkout requires a default address.
+
+Decisions to resolve before implementation:
+
+- Required fields and formats, including province, city, postal code, recipient details, and address lines.
+- Whether multiple saved addresses and address-count limits are needed.
+- Whether a default address is needed and what happens when it is changed or deleted.
+- Which address fields are required by checkout and shipping workflows.
+
+No Task 10 model, migration, API, or default-address behavior has been decided or implemented.
+
+## 7. Git Status (verified locally 2026-12-03)
+
+- Branch: `main`; working tree clean and `HEAD` matches `origin/main`.
+- Latest commit: `b0639f3` (`feat: add OTP verification and session login`), pushed to `origin/main`.
+- Previous Task 9 Phase A/B commit: `81e4ab4` (`feat: add OTP request flow and Kavenegar SMS provider`).
 
 | Commit | Message | Task(s) (inferred from commit message) |
 |---|---|---|
@@ -156,11 +200,14 @@ OTP authentication is next: design OTP storage and flow, add request and verific
 | `336c1e1` | feat: add secure phone-based user admin | 5 |
 | `0dd84df` | feat: add DRF API foundation and Persian localization | 6 and 7 |
 | `c5b125a` | docs: add project plan and current status | documentation |
+| `81e4ab4` | feat: add OTP request flow and Kavenegar SMS provider | Task 9 Phase A/B |
+| `b0639f3` | feat: add OTP verification and session login | Task 9 Phase C |
 
-## 7. Migration State (last verified locally 2026-12-02)
+## 8. Migration State
 
 - `accounts.0001_initial`: tracked in Git and applied to `medisa_db`.
 - `accounts.0002_alter_user_phone_number`: tracked in Git (committed), NOT applied to `medisa_db`.
   Its SQL was inspected locally and is a no-op. Migration 0002 has not changed the database.
 - Migration `0002` remains pending. Its application will be revisited when the next migrations are planned.
   No migration may be applied without explicit approval.
+- Migration `0003_phoneotp_phoneotpthrottle` was created for Task 9 and has not been applied to the primary `medisa_db` database. The database has not been modified for Task 9.

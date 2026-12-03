@@ -64,25 +64,50 @@ MEDISA is an online store built with:
 
 ### Task 9 — OTP Authentication
 
-- [ ] Design OTP flow to establish sessions through the Task 8 accounts API.
-- [ ] Phone/OTP login and session establishment.
-- [ ] OTP request endpoint
-- [ ] OTP verification endpoint
-- [ ] Development console/mock SMS provider
-- [ ] OTP expiration and verification limits
-- [ ] Resend cooldown and abuse protection
-- [ ] Successful verification creates an authenticated session.
-- [ ] Tests for success, expiration, invalid codes, and rate limits.
+**Status: Completed**
 
-**Important:** Tasks 8 and 9 must be designed together because OTP verification establishes the customer's authenticated session.
+- [x] Phase A — OTP challenge and throttle models, keyed HMAC digests, HMAC key validation, persistent database constraints, and seven-day history cleanup.
+- [x] Phase B — SMS provider abstraction, development Console provider, Kavenegar provider, and OTP Request API.
+- [x] Phase C — OTP Verify API, strict code validation, expiry and attempt limits, atomic one-time consumption, customer creation/reuse, and Django session login.
+- [x] SessionAuthentication remains the only authentication mechanism; JWT is not used.
+- [x] Explicit CSRF protection is applied to the OTP request and verification endpoints.
+- [x] Request IP and Verify IP quotas are separate.
+- [x] Staff, superusers, and inactive users cannot log in through OTP.
+- [x] New customer accounts are created only after successful OTP verification.
+- [x] Successful login returns a fresh CSRF token.
+- [x] The User model schema was not changed.
+- [x] Migration `0003_phoneotp_phoneotpthrottle` was created but has not been applied to the primary `medisa_db` database.
+- [x] Kavenegar integration is implemented; live SMS delivery has not been operationally verified in Production.
+
+#### Task 9 Verification
+
+- 35 focused OTP service and Verify API tests passed.
+- All 207 backend tests passed.
+- `makemigrations --check --dry-run --settings=config.test_settings` reported no changes.
+- `git diff --check` reported no whitespace errors; only LF/CRLF warnings.
+- Final security review found no Critical, High, Medium, or Low findings.
+- Commit `b0639f3` (`feat: add OTP verification and session login`) is on `origin/main`; no further commit or push is pending.
 
 ### Task 10 — Customer Addresses
 
-- [ ] Address model and migrations
-- [ ] Address CRUD API
-- [ ] Customer ownership and access control
-- [ ] Default address handling
-- [ ] Validation and API tests
+**Status: Not started — scope and decisions only**
+
+Planning scope:
+
+- Design a customer address model related to `User`.
+- Plan APIs to create, view, edit, and delete addresses.
+- Define ownership checks so customers cannot access another customer's address.
+- Identify validation fields and rules suitable for Iranian store addresses.
+- Assess whether checkout needs a default address.
+
+Decisions to resolve before implementation:
+
+- Required address fields and their formats, including province, city, postal code, recipient details, and address lines.
+- Whether customers may save multiple addresses and any limits.
+- Whether an address can be marked as default, and how default selection or deletion should behave.
+- Which address fields checkout and shipping workflows require.
+
+No Task 10 model, API, validation, or default-address behavior has been decided or implemented.
 
 ## Phase 3 — Frontend Foundation
 
@@ -130,6 +155,6 @@ MEDISA is an online store built with:
 
 ## Current Git Status
 
-- Main branch: `main` (synchronized with `origin/main`, working tree clean as of 2026-12-02).
-- Latest implementation commit: `0dd84df`.
-- Latest repository commit: `c5b125a` (documentation only).
+- Main branch: `main`, synchronized with `origin/main`; working tree clean as verified on 2026-12-03.
+- Latest commit: `b0639f3` (`feat: add OTP verification and session login`), pushed to `origin/main`.
+- Previous Task 9 Phase A/B commit: `81e4ab4` (`feat: add OTP request flow and Kavenegar SMS provider`).
