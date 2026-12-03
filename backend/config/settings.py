@@ -15,6 +15,12 @@ import os
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
+from accounts.otp_security import (
+    decode_hmac_key,
+    parse_otp_keyring,
+    validate_ip_key_separation,
+)
+from accounts.sms.template_validation import is_valid_kavenegar_template
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -83,6 +89,43 @@ def _raise_if_config_errors():
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = _env_bool("DJANGO_DEBUG", default=False)
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
+# The console provider is a safe default for local development and isolated
+# test runs. A production deployment must explicitly select Kavenegar.
+_IS_TEST_SETTINGS = os.getenv("DJANGO_SETTINGS_MODULE", "").endswith("test_settings")
+_sms_provider = os.getenv(
+    "MEDISA_SMS_PROVIDER", "console" if DEBUG or _IS_TEST_SETTINGS else ""
+).strip().lower()
+if _sms_provider not in {"console", "kavenegar"}:
+    _config_errors.append("MEDISA_SMS_PROVIDER must be either 'console' or 'kavenegar'.")
+elif _sms_provider == "console" and not DEBUG and not _IS_TEST_SETTINGS:
+    _config_errors.append("MEDISA_SMS_PROVIDER=console is forbidden when DJANGO_DEBUG is false.")
+MEDISA_SMS_PROVIDER = _sms_provider
+
+KAVENEGAR_API_KEY = ""
+KAVENEGAR_OTP_TEMPLATE = ""
+KAVENEGAR_TIMEOUT = 10
+if MEDISA_SMS_PROVIDER == "kavenegar":
+    KAVENEGAR_API_KEY = _required_env("KAVENEGAR_API_KEY")
+    KAVENEGAR_OTP_TEMPLATE = _required_env("KAVENEGAR_OTP_TEMPLATE")
+    _raw_kavenegar_template = os.getenv("KAVENEGAR_OTP_TEMPLATE", "")
+    if KAVENEGAR_OTP_TEMPLATE and (
+        KAVENEGAR_OTP_TEMPLATE != _raw_kavenegar_template
+        or not is_valid_kavenegar_template(_raw_kavenegar_template)
+    ):
+        _config_errors.append(
+            "KAVENEGAR_OTP_TEMPLATE must be printable ASCII without whitespace or underscores."
+        )
+        KAVENEGAR_OTP_TEMPLATE = ""
+    _timeout_value = os.getenv("KAVENEGAR_TIMEOUT", "10").strip()
+    try:
+        KAVENEGAR_TIMEOUT = int(_timeout_value)
+        if not 1 <= KAVENEGAR_TIMEOUT <= 60:
+            raise ValueError
+    except ValueError:
+        _config_errors.append("KAVENEGAR_TIMEOUT must be an integer from 1 to 60 seconds.")
 
 
 # Quick-start development settings - unsuitable for production
@@ -178,6 +221,45 @@ DATABASES = {
         "PORT": os.getenv("DB_PORT", "5432"),
     }
 }
+
+
+# OTP secrets are independent from Django's SECRET_KEY. Keep previous OTP keys
+# available by key ID until all challenges issued under them have expired.
+_otp_hmac_key = _required_env("MEDISA_OTP_HMAC_KEY")
+_otp_hmac_key_id = _required_env("MEDISA_OTP_HMAC_KEY_ID")
+_otp_previous_keys = os.getenv("MEDISA_OTP_HMAC_PREVIOUS_KEYS", "{}")
+MEDISA_OTP_ACTIVE_KEY_ID = _otp_hmac_key_id
+MEDISA_OTP_HMAC_KEYS = {}
+if _otp_hmac_key and _otp_hmac_key_id:
+    try:
+        MEDISA_OTP_HMAC_KEYS = parse_otp_keyring(
+            _otp_hmac_key_id,
+            _otp_hmac_key,
+            _otp_previous_keys,
+        )
+    except ValueError:
+        _config_errors.append(
+            "MEDISA_OTP_HMAC_KEY, MEDISA_OTP_HMAC_KEY_ID, or "
+            "MEDISA_OTP_HMAC_PREVIOUS_KEYS is invalid."
+        )
+
+_ip_hmac_key = _required_env("MEDISA_IP_HMAC_KEY")
+MEDISA_IP_HMAC_KEY = b""
+if _ip_hmac_key:
+    try:
+        MEDISA_IP_HMAC_KEY = decode_hmac_key(_ip_hmac_key)
+    except ValueError:
+        _config_errors.append("MEDISA_IP_HMAC_KEY is invalid.")
+if MEDISA_IP_HMAC_KEY and MEDISA_OTP_HMAC_KEYS:
+    try:
+        validate_ip_key_separation(
+            MEDISA_IP_HMAC_KEY,
+            MEDISA_OTP_HMAC_KEYS,
+        )
+    except ValueError:
+        _config_errors.append(
+            "MEDISA_IP_HMAC_KEY must be different from every OTP HMAC key."
+        )
 
 
 # Password validation
