@@ -5,13 +5,16 @@ from datetime import datetime, timedelta, timezone as datetime_timezone
 from uuid import UUID, uuid4
 
 from django.conf import settings
-from django.db import transaction
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 
 from accounts.models import PhoneOTP, PhoneOTPThrottle
 from accounts.otp_security import (
     create_ip_fingerprint,
     create_otp_digest,
+    compare_otp_digest,
     generate_otp,
+    can_attempt_otp,
     is_otp_expired,
 )
 from accounts.otp_throttling import (
@@ -29,12 +32,35 @@ OTP_TTL = timedelta(seconds=120)
 HISTORY_RETENTION = timedelta(days=7)
 
 
+def _is_duplicate_phone_validation_error(error):
+    """Recognize only User.full_clean()'s unique phone field error."""
+    error_dict = getattr(error, "error_dict", None)
+    if not isinstance(error_dict, dict) or set(error_dict) != {"phone_number"}:
+        return False
+    field_errors = error_dict["phone_number"]
+    return bool(field_errors) and all(
+        getattr(field_error, "code", None) == "unique"
+        for field_error in field_errors
+    )
+
+
 @dataclass(frozen=True)
 class OTPReservation:
     """A pending challenge plus its transient code for a future SMS adapter."""
 
     challenge: PhoneOTP
     code: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class OTPVerificationResult:
+    """Publicly indistinguishable verification outcome and optional user."""
+
+    user: object = None
+
+    @property
+    def accepted(self):
+        return self.user is not None
 
 
 def reserve_otp_challenge(*, phone_number, request_ip, now=None):
@@ -193,33 +219,155 @@ def record_delivery_failure(*, challenge_id, reason=PhoneOTP.FailureReason.DELIV
         return challenge
 
 
-def record_verification_ip_attempt(*, phone_number, request_ip, now=None):
-    """Record Verify IP within the caller's complete verification transaction.
+def record_verification_ip_attempt(*, request_ip, phone_number=None, now=None):
+    """Record one Verify IP event, optionally locking a valid phone first.
 
-    An outer ``transaction.atomic()`` must remain open through challenge
-    locking, the verification outcome, and any attempt-count update. This
-    helper does not start or commit its own transaction.
+    Invalid/missing phone input still consumes the independent Verify IP
+    quota. A valid phone uses the shared phone -> Verify IP lock order.
     """
-    if not transaction.get_connection().in_atomic_block:
-        raise RuntimeError(
-            "record_verification_ip_attempt() requires an outer transaction.atomic() block."
-        )
     now = datetime.now(datetime_timezone.utc) if now is None else now
     datetime_to_microseconds(now)
-    phone_number = normalize_iranian_mobile(phone_number)
+    try:
+        phone_number = normalize_iranian_mobile(phone_number) if phone_number is not None else None
+    except ValidationError:
+        phone_number = None
     verify_ip_fingerprint = create_ip_fingerprint(
         ip_address=request_ip,
         key=settings.MEDISA_IP_HMAC_KEY,
     )
-    rows = lock_otp_throttles(
-        phone_number=phone_number,
-        verify_ip_fingerprint=verify_ip_fingerprint,
-        now=now,
-    )
-    # The phone mutex is acquired first; only the Verify IP event is counted.
-    record_allowed_events([rows[1]], now=now)
-    rows[0].last_activity_at = now
-    rows[0].save(update_fields=("last_activity_at", "updated_at"))
+    with transaction.atomic():
+        rows = lock_otp_throttles(
+            phone_number=phone_number,
+            verify_ip_fingerprint=verify_ip_fingerprint,
+            now=now,
+        )
+        # The phone mutex is acquired first when available; only the Verify
+        # IP event is counted, never the Request IP quota.
+        record_allowed_events([rows[-1]], now=now)
+        if phone_number is not None:
+            rows[0].last_activity_at = now
+            rows[0].save(update_fields=("last_activity_at", "updated_at"))
+
+
+def verify_otp_challenge(*, phone_number, code, now=None):
+    """Atomically verify and consume the active challenge, resolving a customer.
+
+    The phone advisory lock and mutex are held before the challenge lock. The
+    transaction also contains customer creation/verification, so the OTP and
+    account state commit together. Session login belongs to the HTTP layer and
+    must happen only after this function returns successfully.
+    """
+    from accounts.models import User
+
+    now = datetime.now(datetime_timezone.utc) if now is None else now
+    datetime_to_microseconds(now)
+    phone_number = normalize_iranian_mobile(phone_number)
+
+    with transaction.atomic():
+        identity = {"phone_number": phone_number}
+        lock_throttle_identity(PhoneOTPThrottle.Scope.PHONE, identity)
+        phone_throttle = (
+            PhoneOTPThrottle.objects.select_for_update()
+            .filter(scope=PhoneOTPThrottle.Scope.PHONE, **identity)
+            .first()
+        )
+        if phone_throttle is None or phone_throttle.active_generation is None:
+            return OTPVerificationResult()
+
+        challenge = (
+            PhoneOTP.objects.select_for_update()
+            .filter(
+                phone_number=phone_number,
+                generation=phone_throttle.active_generation,
+            )
+            .first()
+        )
+        if challenge is None or challenge.status != PhoneOTP.Status.SENT:
+            return OTPVerificationResult()
+
+        if is_otp_expired(expires_at=challenge.expires_at, now=now):
+            challenge.transition_to(PhoneOTP.Status.EXPIRED)
+            challenge.save(update_fields=("status",))
+            phone_throttle.active_generation = None
+            phone_throttle.last_activity_at = now
+            phone_throttle.save(update_fields=("active_generation", "last_activity_at", "updated_at"))
+            return OTPVerificationResult()
+
+        if not can_attempt_otp(
+            status=challenge.status,
+            expires_at=challenge.expires_at,
+            failed_attempts=challenge.failed_attempts,
+            now=now,
+        ):
+            return OTPVerificationResult()
+
+        try:
+            key = settings.MEDISA_OTP_HMAC_KEYS[challenge.key_id]
+        except (AttributeError, KeyError) as error:
+            raise RuntimeError("OTP verification key is unavailable.") from error
+
+        valid_code = compare_otp_digest(
+            candidate=code,
+            expected_digest=challenge.code_digest,
+            phone_number=challenge.phone_number,
+            challenge_id=challenge.pk,
+            generation=challenge.generation,
+            key=key,
+        )
+        if not valid_code:
+            attempts = challenge.failed_attempts + 1
+            if attempts == 5:
+                challenge.transition_to(
+                    PhoneOTP.Status.FAILED,
+                    failure_reason=PhoneOTP.FailureReason.ATTEMPTS_EXHAUSTED,
+                    failed_attempts=attempts,
+                )
+                challenge.save(update_fields=("status", "failure_reason", "failed_attempts"))
+                phone_throttle.active_generation = None
+                phone_throttle.last_activity_at = now
+                phone_throttle.save(update_fields=("active_generation", "last_activity_at", "updated_at"))
+            else:
+                challenge.failed_attempts = attempts
+                challenge.save(update_fields=("failed_attempts",))
+            return OTPVerificationResult()
+
+        user = User.objects.select_for_update().filter(phone_number=phone_number).first()
+        if user is None:
+            try:
+                # The nested atomic block gives a savepoint so a unique-phone
+                # race can be handled without breaking the outer transaction.
+                with transaction.atomic():
+                    user = User.objects.create_user(
+                        phone_number=phone_number,
+                        phone_verified_at=now,
+                    )
+            except IntegrityError:
+                user = User.objects.select_for_update().filter(phone_number=phone_number).first()
+                if user is None:
+                    raise
+            except ValidationError as error:
+                if not _is_duplicate_phone_validation_error(error):
+                    raise
+                user = User.objects.select_for_update().filter(phone_number=phone_number).first()
+                if user is None:
+                    # Preserve the manager's original validation failure if
+                    # no competing account actually won the unique-phone race.
+                    raise
+
+        eligible = user.is_active and not user.is_staff and not user.is_superuser
+        if eligible and user.phone_verified_at is None:
+            user.phone_verified_at = now
+            user.save(update_fields=("phone_verified_at",))
+
+        challenge.transition_to(PhoneOTP.Status.CONSUMED, consumed_at=now)
+        challenge.save(update_fields=("status", "consumed_at"))
+        phone_throttle.active_generation = None
+        phone_throttle.last_activity_at = now
+        phone_throttle.save(update_fields=("active_generation", "last_activity_at", "updated_at"))
+
+        # A valid OTP for a staff or inactive account is consumed but never
+        # changes that account or establishes an authenticated session.
+        return OTPVerificationResult(user=user if eligible else None)
 
 
 def purge_otp_history(*, now=None, batch_size=500):

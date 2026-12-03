@@ -17,6 +17,7 @@ from accounts.otp_services import (
     record_verification_ip_attempt,
     purge_otp_history,
     reserve_otp_challenge,
+    verify_otp_challenge,
 )
 from accounts.otp_throttling import OTPThrottleRejected
 
@@ -350,9 +351,49 @@ class OTPReservationAndDeliveryTests(TestCase):
 
 
 class VerificationQuotaTransactionContractTests(TransactionTestCase):
-    def test_verification_quota_requires_outer_transaction(self):
-        with self.assertRaisesRegex(RuntimeError, "outer transaction.atomic"):
-            record_verification_ip_attempt(phone_number=PHONE, request_ip=IP, now=NOW)
+    def test_verification_quota_records_invalid_phone_without_outer_transaction(self):
+        record_verification_ip_attempt(
+            phone_number="not-a-phone",
+            request_ip=IP,
+            now=NOW,
+        )
+        verify_ip_row = PhoneOTPThrottle.objects.get(
+            scope=PhoneOTPThrottle.Scope.VERIFY_IP
+        )
+        self.assertEqual(len(verify_ip_row.event_timestamps), 1)
+        self.assertFalse(
+            PhoneOTPThrottle.objects.filter(scope=PhoneOTPThrottle.Scope.PHONE).exists()
+        )
+
+
+class OTPVerificationExpiryTests(TestCase):
+    def test_challenge_is_expired_at_exact_expiry_instant(self):
+        reservation = reserve_otp_challenge(
+            phone_number=PHONE,
+            request_ip=IP,
+            now=NOW,
+        )
+        record_delivery_success(
+            challenge_id=reservation.challenge.pk,
+            sent_at=NOW,
+        )
+        reservation.challenge.refresh_from_db()
+
+        result = verify_otp_challenge(
+            phone_number=PHONE,
+            code=reservation.code,
+            now=reservation.challenge.expires_at,
+        )
+
+        self.assertFalse(result.accepted)
+        reservation.challenge.refresh_from_db()
+        self.assertEqual(reservation.challenge.status, PhoneOTP.Status.EXPIRED)
+        self.assertIsNone(reservation.challenge.consumed_at)
+        phone_throttle = PhoneOTPThrottle.objects.get(
+            scope=PhoneOTPThrottle.Scope.PHONE,
+            phone_number=reservation.challenge.phone_number,
+        )
+        self.assertIsNone(phone_throttle.active_generation)
 
 
 class OTPCleanupDeliveryConcurrencyTests(TransactionTestCase):

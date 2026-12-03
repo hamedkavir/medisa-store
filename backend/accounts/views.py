@@ -1,6 +1,8 @@
 """Session-authenticated account API endpoints."""
 
-from django.contrib.auth import logout
+import re
+
+from django.contrib.auth import login, logout
 from django.core.exceptions import ValidationError
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
@@ -8,6 +10,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.csrf import ensure_csrf_cookie
 from rest_framework import serializers, status
+from rest_framework.exceptions import ParseError, UnsupportedMediaType
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,7 +19,9 @@ from accounts.models import PhoneOTP
 from accounts.otp_services import (
     record_delivery_failure,
     record_delivery_success,
+    record_verification_ip_attempt,
     reserve_otp_challenge,
+    verify_otp_challenge,
 )
 from accounts.otp_throttling import OTPThrottleHistoryCorrupt, OTPThrottleRejected
 from accounts.phone_numbers import normalize_iranian_mobile
@@ -75,6 +80,26 @@ class OTPRequestInputSerializer(serializers.Serializer):
     def validate_phone_number(self, value):
         try:
             return normalize_iranian_mobile(value)
+        except ValidationError:
+            raise serializers.ValidationError("Enter a valid Iranian mobile number.")
+
+
+class OTPVerifyInputSerializer(serializers.Serializer):
+    phone_number = serializers.CharField(max_length=40)
+    code = serializers.CharField(allow_blank=False)
+
+    def validate_code(self, value):
+        raw_value = self.initial_data.get("code") if hasattr(self.initial_data, "get") else None
+        if not isinstance(raw_value, str) or re.fullmatch(r"[0-9]{6}", raw_value) is None:
+            raise serializers.ValidationError("Enter a six-digit verification code.")
+        return raw_value
+
+    def validate_phone_number(self, value):
+        raw_value = self.initial_data.get("phone_number") if hasattr(self.initial_data, "get") else None
+        if not isinstance(raw_value, str):
+            raise serializers.ValidationError("Enter a valid Iranian mobile number.")
+        try:
+            return normalize_iranian_mobile(raw_value)
         except ValidationError:
             raise serializers.ValidationError("Enter a valid Iranian mobile number.")
 
@@ -158,6 +183,99 @@ class OTPRequestView(APIView):
         return Response(
             {"detail": "If the phone number is eligible, an authentication code will be sent."},
             status=status.HTTP_200_OK,
+        )
+
+    @staticmethod
+    def _unavailable_response():
+        return Response(
+            {"detail": "The authentication service is temporarily unavailable."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class OTPVerifyView(APIView):
+    """Verify a customer OTP and establish a Django session."""
+
+    permission_classes = (AllowAny,)
+
+    def post(self, request):
+        request_ip = request.META.get("REMOTE_ADDR")
+        if not request_ip:
+            return self._invalid_response()
+
+        malformed_body = False
+        try:
+            payload = request.data
+        except (ParseError, UnsupportedMediaType):
+            payload = {}
+            malformed_body = True
+
+        phone_input = payload.get("phone_number") if hasattr(payload, "get") else None
+        try:
+            # This commits independently of payload validity so malformed
+            # phone/code attempts still consume only the Verify IP quota.
+            record_verification_ip_attempt(
+                phone_number=phone_input,
+                request_ip=request_ip,
+            )
+        except OTPThrottleRejected as exc:
+            response = Response(
+                {"detail": "Too many requests. Please try again later."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+            response["Retry-After"] = str(exc.retry_after)
+            return response
+        except OTPThrottleHistoryCorrupt:
+            return self._unavailable_response()
+        except ValueError:
+            return self._invalid_response()
+        except Exception:
+            return self._unavailable_response()
+
+        if malformed_body:
+            return self._invalid_response()
+
+        serializer = OTPVerifyInputSerializer(data=payload)
+        if not serializer.is_valid():
+            return self._invalid_response()
+
+        try:
+            result = verify_otp_challenge(**serializer.validated_data)
+        except Exception:
+            # Infrastructure and key/configuration failures stay generic.
+            return self._unavailable_response()
+
+        if not result.accepted:
+            return self._invalid_response()
+
+        try:
+            # The OTP/account transaction has committed before creating a
+            # session. Django login rotates the session key and CSRF secret.
+            login(request._request, result.user)
+            csrf_token = get_token(request._request)
+        except Exception:
+            # The code remains consumed; requesting another OTP is required.
+            return self._unavailable_response()
+
+        user = result.user
+        return Response(
+            {
+                "id": user.pk,
+                "phone_number": user.phone_number,
+                "first_name": user.first_name,
+                "last_name": user.last_name,
+                "phone_verified": user.phone_verified_at is not None,
+                "csrfToken": csrf_token,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    @staticmethod
+    def _invalid_response():
+        return Response(
+            {"detail": "The phone number or verification code is invalid."},
+            status=status.HTTP_400_BAD_REQUEST,
         )
 
     @staticmethod
