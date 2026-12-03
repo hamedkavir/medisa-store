@@ -175,6 +175,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     "rest_framework",
     "locations",
+    "addresses",
     "accounts",
 ]
 AUTH_USER_MODEL = "accounts.User"
