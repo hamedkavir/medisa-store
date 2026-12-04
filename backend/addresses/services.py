@@ -11,7 +11,7 @@ from addresses.permissions import is_active_customer
 
 
 _MAX_BIGINT = 9_223_372_036_854_775_807
-_ASCII_ID = re.compile(r"\\A[0-9]{1,19}\\Z")
+_ASCII_ID = re.compile(r"\A[0-9]{1,19}\Z")
 
 
 def _require_valid_id(value):
