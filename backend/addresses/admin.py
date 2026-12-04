@@ -21,7 +21,8 @@ class CustomerAddressAdmin(admin.ModelAdmin):
         "recipient_last_name",
         "recipient_phone",
         "postal_code",
-        "address_line",
+        "district",
+        "street",
     )
     list_select_related = ("user", "city", "city__province")
     readonly_fields = ("created_at", "updated_at")

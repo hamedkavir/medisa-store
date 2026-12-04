@@ -20,12 +20,19 @@ _TEXT_FIELDS = (
     ("title", True),
     ("recipient_first_name", False),
     ("recipient_last_name", False),
-    ("address_line", False),
+    ("district", True),
+    ("street", False),
     ("plaque", False),
     ("unit", True),
     ("alley", True),
     ("additional_info", True),
 )
+
+
+def normalize_postal_code(value):
+    if not isinstance(value, str):
+        raise ValidationError("Postal code must be a string.", code="invalid")
+    return value.translate(_POSTAL_DIGIT_TRANSLATION).strip()
 
 
 def normalize_address_text(value):
@@ -74,10 +81,11 @@ class CustomerAddress(models.Model):
         max_length=10,
         validators=[RegexValidator(r"\A[0-9]{10}\Z")],
     )
-    address_line = models.CharField(max_length=500)
+    district = models.CharField(max_length=100, null=True, blank=True)
+    street = models.CharField(max_length=200)
     plaque = models.CharField(max_length=20)
     unit = models.CharField(max_length=20, null=True, blank=True)
-    alley = models.CharField(max_length=100, null=True, blank=True)
+    alley = models.CharField(max_length=200, null=True, blank=True)
     additional_info = models.CharField(max_length=500, null=True, blank=True)
     is_default = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -98,9 +106,7 @@ class CustomerAddress(models.Model):
         excluded = set(exclude or ())
 
         if "postal_code" not in excluded and isinstance(self.postal_code, str):
-            self.postal_code = self.postal_code.translate(
-                _POSTAL_DIGIT_TRANSLATION
-            ).strip()
+            self.postal_code = normalize_postal_code(self.postal_code)
 
         if "recipient_phone" not in excluded and self.recipient_phone is not None:
             phone = self.recipient_phone
