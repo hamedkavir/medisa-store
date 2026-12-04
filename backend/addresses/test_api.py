@@ -199,10 +199,10 @@ class CustomerAddressAPITests(TestCase):
             "api-v1:account-address-set-default", args=[third["id"]]
         )
         self.assertEqual(self.client.post(set_default).status_code, 200)
-        first_detail = reverse("api-v1:account-address-detail", args=[first["id"]])
-        deleted = self.client.delete(first_detail)
+        third_detail = reverse("api-v1:account-address-detail", args=[third["id"]])
+        deleted = self.client.delete(third_detail)
         self.assertEqual(deleted.status_code, 200)
-        self.assertEqual(deleted.json()["deleted_id"], first["id"])
+        self.assertEqual(deleted.json()["deleted_id"], third["id"])
         self.assertEqual(deleted.json()["replacement"]["id"], first["id"])
         self.assertTrue(deleted.json()["replacement"]["is_default"])
 
