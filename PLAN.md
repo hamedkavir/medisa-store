@@ -11,6 +11,7 @@ MEDISA (مدیسا) is a Persian-language, right-to-left (RTL) women's fashion e
 - Frontend: React, TypeScript, Vite (not initialized yet)
 - Authentication: Iranian phone number + OTP, Django sessions and CSRF
 - Localization: Persian (Farsi), RTL; timezone: Asia/Tehran
+- Deployment architecture: same-origin frontend/API; no JWT or bearer-token authentication
 
 ## Phase 1 — Backend Foundation
 
@@ -26,84 +27,93 @@ MEDISA (مدیسا) is a Persian-language, right-to-left (RTL) women's fashion e
 
 ## Phase 2 — Authentication and Customer Accounts
 
-**Status: Tasks 8 and 9 completed**
+**Status: Completed**
 
 ### Task 8 — Accounts API
 
-- [x] CSRF bootstrap endpoint: `GET /api/v1/auth/csrf/`.
+- [x] CSRF bootstrap: `GET /api/v1/auth/csrf/`.
 - [x] Current-user endpoint: `GET /api/v1/auth/me/`.
-- [x] Session logout endpoint: `POST /api/v1/auth/logout/`.
+- [x] Session logout: `POST /api/v1/auth/logout/`.
 - [x] SessionAuthentication and CSRF protection; no JWT or token authentication.
 
 ### Task 9 — OTP Authentication
 
 - [x] OTP challenge and throttle persistence, keyed HMAC digests, key validation, and history cleanup.
 - [x] SMS provider abstraction, development console provider, and Kavenegar provider integration.
-- [x] OTP request and verification endpoints:
-  - `POST /api/v1/auth/otp/request/`
-  - `POST /api/v1/auth/otp/verify/`
-- [x] Expiration, attempt limits, resend cooldown, phone/IP rate limits, and atomic one-time verification.
+- [x] OTP request and verification endpoints: `POST /api/v1/auth/otp/request/` and `POST /api/v1/auth/otp/verify/`.
+- [x] Six-digit codes, 120-second expiry, maximum five incorrect attempts, and 60-second resend cooldown.
+- [x] Phone and IP rolling-window limits, enforced together.
 - [x] Customer creation/reuse after successful verification and Django session login.
 - [x] Staff, superusers, and inactive users are excluded from customer OTP login.
 - [x] Same-origin SPA/API architecture with session cookies and CSRF; JWT is not used.
 
-## Phase 3 — Customer Addresses and Geographic Data
+## Phase 3 — Geographic Data and Customer Addresses
 
-**Status: In progress**
+**Status: Completed in code and tests; one guarded database migration remains unapplied**
 
-### Task 10A — Geographic reference data foundation
-
-**Status: Completed and imported**
+### Task 10A — Geographic reference data
 
 - [x] Separate `locations` app with Province, City, versioned GeographicDataRelease, and source-record models.
-- [x] Versioned source dataset for 1404 stored in `backend/data/1404/iran.csv`; the accompanying Excel source workbook is retained in `backend/data/geo_1404.xlsx`.
-- [x] Import scope is provinces (source DivisionType 1) and independent cities (source DivisionType 5); urban areas (type 7) are excluded.
-- [x] Source identifiers are preserved as strings in source-record tables; MEDISA uses independent primary keys.
-- [x] Duplicate city names within the same province are supported where the source distinguishes separate records.
-- [x] Read-only dry-run and validated, atomic, idempotent import commands are implemented.
-- [x] The approved 1404 dataset was imported on 2026-12-04.
-- [x] Verified production data: 31 provinces, 1,481 cities, 31 province source records, and 1,481 city source records.
-- [x] Release is recorded as applied with SHA-256 `e91f31a9f0882e4e212efe138d2bd0c2518c1d63b51abd27399bf344e5db6269`.
-- [x] Migration removing the province/name uniqueness restriction on City was applied after identifying legitimate duplicate source records.
+- [x] Versioned 1404 source data stored in `backend/data/1404/iran.csv`; source workbook retained at `backend/data/geo_1404.xlsx`.
+- [x] Import scope: provinces (source DivisionType 1) and independent cities (source DivisionType 5); urban areas (type 7) excluded.
+- [x] Source identifiers retained as strings in source-record tables; MEDISA uses independent primary keys.
+- [x] Read-only dry-run and validated, atomic, idempotent import commands.
+- [x] Approved 1404 release imported and verified: 31 provinces and 1,481 cities.
+- [x] Release provenance and SHA-256 recorded; legitimate duplicate city names are supported.
 
-### Task 10B — Customer address model foundation
-
-**Status: Model and migration completed; API pending**
+### Task 10B — Customer address model
 
 - [x] Separate `addresses` app and `CustomerAddress` model linked to the customer User and City.
-- [x] Default-address uniqueness constraint and address field normalization/validation foundation.
-- [x] Address and geographic schema migrations have been applied to the existing database.
-- [ ] Implement and test customer address list/create/retrieve/update/delete APIs.
-- [ ] Implement and test set-default behavior, ownership enforcement, customer-only access, and concurrency guarantees.
-- [ ] Implement and test public read-only province/city APIs.
-- [ ] Verify the complete Task 10 API contract end to end.
+- [x] Province is derived through City and is not stored separately on CustomerAddress.
+- [x] Default-address uniqueness constraint and address normalization/validation.
+- [x] Current model fields include district and street.
+- [ ] Apply the guarded migration `addresses.0002_replace_address_line_with_district_and_street` to the existing primary database only after a separate data review and explicit approval. It is intentionally not treated as applied.
 
-Approved address/API design must be preserved while implementing the remaining work:
+### Task 10C — Public geographic APIs
 
-- Province is derived through City and is not stored separately on CustomerAddress.
-- Customer ownership is assigned from the authenticated session, never from request data.
-- Customer addresses are customer-only; staff, superusers, and inactive users are not customer API principals.
-- Address API contract, normalization, nullable-field PATCH semantics, effective recipient phone behavior, active/inactive city handling, default-address rules, row-lock ordering, and response schemas are defined in the project decisions.
-- Future orders must store an immutable address snapshot at final order submission; there is no order model yet.
+- [x] Public read-only province list: `GET /api/v1/locations/provinces/`.
+- [x] Public read-only city list: `GET /api/v1/locations/cities/`, optionally filtered by `province_id`.
+- [x] Active-record filtering, deterministic ordering, pagination, and input validation.
+
+### Task 10D — Customer address API
+
+- [x] Customer address list/create: `GET, POST /api/v1/account/addresses/`.
+- [x] Address retrieve/update/delete: `GET, PATCH, DELETE /api/v1/account/addresses/{id}/`.
+- [x] Set default address: `POST /api/v1/account/addresses/{id}/set-default/`.
+- [x] Active-customer permissions, ownership scoping, server-controlled fields, validation, and Persian-compatible text normalization.
+- [x] Province/city consistency validation; province is derived from the selected city.
+- [x] Default-address lifecycle, transactional customer-first row locking, and PostgreSQL concurrency tests.
+- [x] Task 10 implementation merged into `main` in commit `d52dae0`.
 
 ## Phase 4 — Frontend Foundation
 
-**Status: Not started**
+**Status: Next**
 
-- [ ] Initialize React + TypeScript + Vite.
-- [ ] Implement Persian RTL layout and MEDISA design system.
-- [ ] Add routing, application layout, and authentication screens.
-- [ ] Integrate session handling, CSRF, and protected routes with the Django API.
+- [ ] Initialize React + TypeScript + Vite in `frontend/`.
+- [ ] Establish the MEDISA design tokens and responsive component foundation.
+- [ ] Implement Persian RTL document/layout behavior and typography.
+- [ ] Add application routing and shared layouts.
+- [ ] Build login/OTP screens and authenticated application flow.
+- [ ] Integrate same-origin Django session cookies and CSRF bootstrap.
+- [ ] Add frontend environment/configuration and development workflow without introducing unnecessary CORS or token auth.
+
+Brand direction:
+- Tagline: «استایل تو، امضای تو»
+- Audience: women
+- Palette: `#272727`, `#F4EFE8`, `#D6A6A6`, `#A9B7A1`, `#FFFFFF`
+- Language and layout: Persian, RTL
+- Visual direction: modern, scalable catalog, cost-conscious implementation
 
 ## Phase 5 — Store Core
 
 **Status: Planned**
 
-- [ ] Product catalog, categories, product variants, and inventory.
-- [ ] Search and filtering.
+- [ ] Product catalog and categories.
+- [ ] Product attributes, variants, and inventory.
+- [ ] Search, filtering, and sorting.
 - [ ] Shopping cart.
 - [ ] Checkout and order creation/history.
-- [ ] Immutable delivery-address snapshots on order submission.
+- [ ] Immutable delivery-address snapshot at final order submission.
 
 ## Phase 6 — Commerce and Operations
 
@@ -113,27 +123,28 @@ Approved address/API design must be preserved while implementing the remaining w
 - [ ] Shipping and delivery workflows.
 - [ ] Discounts and promotional codes.
 - [ ] Content management and administration workflows.
-- [ ] Production deployment, monitoring, and operational hardening.
+- [ ] Production deployment, monitoring, backups, and operational hardening.
 
-## Verification and Current Repository State
+## Verification and Repository State
 
-- Latest full backend test run: **284 tests passed** using the isolated test settings and the existing `test_medisa_db` database.
-- Migration consistency check: `makemigrations --check --dry-run` reported no changes.
-- The production database `medisa_db` was preserved; tests were run against the separate test database.
-- The approved geographic import was performed once and verified; do not rerun it as part of routine testing.
-- Latest pushed commit: `1d20144` — `feat: import approved Iranian geographic data`.
-- Branch: `main`, pushed to `origin/main`.
-- Frontend directory exists but has not been initialized as a React/Vite application.
+- Latest recorded full backend test run: **323 tests passed** using the isolated test runner and the separate `test_medisa_db` database.
+- Migration consistency check: `makemigrations --check --dry-run` reported no changes at the latest recorded verification.
+- Existing primary database `medisa_db` must be preserved; tests run against the separate test database.
+- Geographic 1404 data was imported and verified; do not rerun the import during routine development.
+- Latest `main` commit: `d52dae0` — `feat: add customer address API`.
+- Frontend directory exists but is not yet initialized as a React/Vite application.
+- Current project worktree may contain local, untracked user files; do not delete or stage them as part of unrelated tasks.
 
 ## Project Safety Rules
 
 1. Preserve the existing PostgreSQL database `medisa_db`; never reset, drop, or recreate it.
 2. Keep the real `backend/.env` private and never commit its contents.
-3. Run automated tests only with `config.isolated_test_settings` against `test_medisa_db`; never run tests against the production database.
-4. Never run production migrations or data imports without explicit approval.
+3. Run automated tests only with `manage_isolated_tests.py` against `test_medisa_db`; never run tests against the primary database.
+4. Never run production migrations or geographic data imports without explicit approval.
 5. Review code and migration changes before applying them.
 6. Do not change the custom User model, existing migrations, or authentication architecture outside an explicitly approved task.
 7. Keep authentication session-based with CSRF; do not introduce JWT or token authentication.
 8. Do not commit or push without explicit instruction.
 9. Keep source datasets and import provenance versioned; do not fetch geographic source data at runtime.
 10. Do not mark an API or workflow complete until implementation and tests verify it.
+11. Preserve user-created untracked files; do not clean the working tree indiscriminately.
