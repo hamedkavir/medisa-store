@@ -230,7 +230,31 @@ class CustomerAddressAPITests(TestCase):
             self.client.put(url, self.payload(), format="json").status_code, 405
         )
 
-    def test_pagination_defaults_to_twenty_and_caps_at_one_hundred(self):
+
+    def test_inactive_customer_is_denied(self):
+        User.objects.filter(pk=self.user.pk).update(is_active=False)
+        self.client.force_login(User.objects.get(pk=self.user.pk))
+        self.assertEqual(self.client.get(self.list_url).status_code, 403)
+
+    def test_session_mutations_require_csrf(self):
+        client = APIClient(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        csrf_url = reverse("api-v1:auth-csrf")
+        token_response = client.get(csrf_url)
+        self.assertEqual(token_response.status_code, 200)
+        payload = self.payload()
+        denied = client.post(self.list_url, payload, format="json")
+        self.assertEqual(denied.status_code, 403)
+        token = client.cookies["csrftoken"].value
+        accepted = client.post(
+            self.list_url, payload, format="json", HTTP_X_CSRFTOKEN=token
+        )
+        self.assertEqual(accepted.status_code, 201, accepted.content)
+
+    def test_only_json_is_rendered(self):
+        response = self.client.get(self.list_url, HTTP_ACCEPT="text/html")
+        self.assertEqual(response.status_code, 406)
+\n    def test_pagination_defaults_to_twenty_and_caps_at_one_hundred(self):
         for index in range(22):
             self.create_address(
                 street=f"خیابان {index}",
