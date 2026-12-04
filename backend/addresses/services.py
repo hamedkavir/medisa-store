@@ -136,17 +136,16 @@ def delete_address(user, address_id):
 
     was_default = target.is_default
     deleted_id = target.pk
+    remaining = [item for item in addresses if item.pk != deleted_id]
     target.delete()
 
     replacement = None
-    if was_default:
-        remaining = [item for item in addresses if item.pk != deleted_id]
-        if remaining:
-            replacement = min(
-                remaining,
-                key=lambda item: (item.created_at, item.pk),
-            )
-            replacement.is_default = True
-            replacement.save(update_fields=("is_default", "updated_at"))
+    if was_default and remaining:
+        replacement = min(
+            remaining,
+            key=lambda item: (item.created_at, item.pk),
+        )
+        replacement.is_default = True
+        replacement.save(update_fields=("is_default", "updated_at"))
 
     return {"deleted_id": deleted_id, "replacement": replacement}
