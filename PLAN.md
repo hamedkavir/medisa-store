@@ -1,160 +1,139 @@
 # MEDISA — Project Plan
 
+Last updated: 2026-12-04
+
 ## Project Overview
 
-MEDISA is an online store built with:
+MEDISA (مدیسا) is a Persian-language, right-to-left (RTL) women's fashion e-commerce store for customers in Iran.
 
-- **Backend:** Python, Django, Django REST Framework
-- **Database:** PostgreSQL
-- **Frontend:** React, TypeScript, Vite
-- **Authentication:** Phone number and OTP, using Django sessions
-- **Localization:** Persian (Farsi), RTL
-- **Timezone:** Asia/Tehran
+- Backend: Python 3.14, Django 6.1, Django REST Framework
+- Database: PostgreSQL 18
+- Frontend: React, TypeScript, Vite (not initialized yet)
+- Authentication: Iranian phone number + OTP, Django sessions and CSRF
+- Localization: Persian (Farsi), RTL; timezone: Asia/Tehran
 
 ## Phase 1 — Backend Foundation
 
 **Status: Completed**
 
-- [x] Task 1 — Django project setup, PostgreSQL configuration, and custom phone-based User model.
-- [x] Task 2 — Environment configuration and validation.
-- [x] Task 3 — Pinned dependencies and project documentation.
-- [x] Task 4 — Iranian phone number normalization and E.164 validation.
-- [x] Task 5 — Secure phone-based Django admin and user management.
-- [x] Task 6 — Django REST Framework foundation:
-  - SessionAuthentication
-  - Global IsAuthenticated permission
-  - JSON-only responses
-  - Pagination
-  - Anonymous and authenticated throttling
-  - Versioned API namespace (`/api/v1/`)
-  - Public health endpoint (`/api/v1/health/`)
-- [x] Task 7 — Persian localization and timezone configuration.
-
-### Phase 1 Verification
-
-- Django system checks passed.
-- Migration consistency check passed (no model changes detected).
-- All 96 tests passed in the locally executed test suite.
-- Health endpoint verified.
-- Migration `0002_alter_user_phone_number` is committed in Git but NOT applied to the database; its SQL is a no-op.
-- No database reset, recreation, or destructive operation has been performed.
-
-## Pre-Phase 2 Decisions
-
-- Status note: migration `0002_alter_user_phone_number` remains pending (no-op SQL). Its application will be revisited when planning the next migrations. No migration is applied without explicit approval.
-- [x] Same-Origin SPA architecture approved for the API; CSRF bootstrap and Django session cookies are used without CORS.
-- [ ] Define the OTP model and storage design for Task 9.
+- [x] Task 1 — Django project, PostgreSQL configuration, and custom phone-based User model.
+- [x] Task 2 — Environment-variable loading and validation; environment-driven allowed hosts and database/email settings.
+- [x] Task 3 — Pinned backend dependencies and project documentation.
+- [x] Task 4 — Iranian phone normalization, Persian/Arabic-Indic digit support, and canonical E.164 storage.
+- [x] Task 5 — Secure phone-based Django admin and staff/customer password handling.
+- [x] Task 6 — DRF foundation: SessionAuthentication, global IsAuthenticated default, JSON-only rendering, pagination, throttling, versioned `/api/v1/` routes, and public health endpoint.
+- [x] Task 7 — Persian localization and Asia/Tehran timezone.
 
 ## Phase 2 — Authentication and Customer Accounts
 
+**Status: Tasks 8 and 9 completed**
+
 ### Task 8 — Accounts API
 
-**Status: Completed**
-
-- [x] `GET /api/v1/auth/csrf/` issues the CSRF cookie and usable token.
-- [x] `GET /api/v1/auth/me/` returns minimal user details, including `phone_verified` derived from `phone_verified_at`.
-- [x] `POST /api/v1/auth/logout/` requires authentication and ends the Django session.
-- [x] SessionAuthentication remains the only authentication mechanism.
-- [x] CSRF enforcement and session logout integration tests passed.
-- [x] Staff access to `/auth/me/` is covered by tests; existing staff permissions and authentication behavior are preserved.
-- [x] All 102 project tests passed using the separate `test_medisa_db` database.
-- [x] `makemigrations --check --dry-run` reported no changes.
-- [x] Production database `medisa_db` was not modified.
-- No commit or push has been made for Task 8.
+- [x] CSRF bootstrap endpoint: `GET /api/v1/auth/csrf/`.
+- [x] Current-user endpoint: `GET /api/v1/auth/me/`.
+- [x] Session logout endpoint: `POST /api/v1/auth/logout/`.
+- [x] SessionAuthentication and CSRF protection; no JWT or token authentication.
 
 ### Task 9 — OTP Authentication
 
-**Status: Completed**
+- [x] OTP challenge and throttle persistence, keyed HMAC digests, key validation, and history cleanup.
+- [x] SMS provider abstraction, development console provider, and Kavenegar provider integration.
+- [x] OTP request and verification endpoints:
+  - `POST /api/v1/auth/otp/request/`
+  - `POST /api/v1/auth/otp/verify/`
+- [x] Expiration, attempt limits, resend cooldown, phone/IP rate limits, and atomic one-time verification.
+- [x] Customer creation/reuse after successful verification and Django session login.
+- [x] Staff, superusers, and inactive users are excluded from customer OTP login.
+- [x] Same-origin SPA/API architecture with session cookies and CSRF; JWT is not used.
 
-- [x] Phase A — OTP challenge and throttle models, keyed HMAC digests, HMAC key validation, persistent database constraints, and seven-day history cleanup.
-- [x] Phase B — SMS provider abstraction, development Console provider, Kavenegar provider, and OTP Request API.
-- [x] Phase C — OTP Verify API, strict code validation, expiry and attempt limits, atomic one-time consumption, customer creation/reuse, and Django session login.
-- [x] SessionAuthentication remains the only authentication mechanism; JWT is not used.
-- [x] Explicit CSRF protection is applied to the OTP request and verification endpoints.
-- [x] Request IP and Verify IP quotas are separate.
-- [x] Staff, superusers, and inactive users cannot log in through OTP.
-- [x] New customer accounts are created only after successful OTP verification.
-- [x] Successful login returns a fresh CSRF token.
-- [x] The User model schema was not changed.
-- [x] Migration `0003_phoneotp_phoneotpthrottle` was created but has not been applied to the primary `medisa_db` database.
-- [x] Kavenegar integration is implemented; live SMS delivery has not been operationally verified in Production.
+## Phase 3 — Customer Addresses and Geographic Data
 
-#### Task 9 Verification
+**Status: In progress**
 
-- 35 focused OTP service and Verify API tests passed.
-- All 207 backend tests passed.
-- `makemigrations --check --dry-run --settings=config.test_settings` reported no changes.
-- `git diff --check` reported no whitespace errors; only LF/CRLF warnings.
-- Final security review found no Critical, High, Medium, or Low findings.
-- Commit `b0639f3` (`feat: add OTP verification and session login`) is on `origin/main`; no further commit or push is pending.
+### Task 10A — Geographic reference data foundation
 
-### Task 10 — Customer Addresses
+**Status: Completed and imported**
 
-**Status: Not started — scope and decisions only**
+- [x] Separate `locations` app with Province, City, versioned GeographicDataRelease, and source-record models.
+- [x] Versioned source dataset for 1404 stored in `backend/data/1404/iran.csv`; the accompanying Excel source workbook is retained in `backend/data/geo_1404.xlsx`.
+- [x] Import scope is provinces (source DivisionType 1) and independent cities (source DivisionType 5); urban areas (type 7) are excluded.
+- [x] Source identifiers are preserved as strings in source-record tables; MEDISA uses independent primary keys.
+- [x] Duplicate city names within the same province are supported where the source distinguishes separate records.
+- [x] Read-only dry-run and validated, atomic, idempotent import commands are implemented.
+- [x] The approved 1404 dataset was imported on 2026-12-04.
+- [x] Verified production data: 31 provinces, 1,481 cities, 31 province source records, and 1,481 city source records.
+- [x] Release is recorded as applied with SHA-256 `e91f31a9f0882e4e212efe138d2bd0c2518c1d63b51abd27399bf344e5db6269`.
+- [x] Migration removing the province/name uniqueness restriction on City was applied after identifying legitimate duplicate source records.
 
-Planning scope:
+### Task 10B — Customer address model foundation
 
-- Design a customer address model related to `User`.
-- Plan APIs to create, view, edit, and delete addresses.
-- Define ownership checks so customers cannot access another customer's address.
-- Identify validation fields and rules suitable for Iranian store addresses.
-- Assess whether checkout needs a default address.
+**Status: Model and migration completed; API pending**
 
-Decisions to resolve before implementation:
+- [x] Separate `addresses` app and `CustomerAddress` model linked to the customer User and City.
+- [x] Default-address uniqueness constraint and address field normalization/validation foundation.
+- [x] Address and geographic schema migrations have been applied to the existing database.
+- [ ] Implement and test customer address list/create/retrieve/update/delete APIs.
+- [ ] Implement and test set-default behavior, ownership enforcement, customer-only access, and concurrency guarantees.
+- [ ] Implement and test public read-only province/city APIs.
+- [ ] Verify the complete Task 10 API contract end to end.
 
-- Required address fields and their formats, including province, city, postal code, recipient details, and address lines.
-- Whether customers may save multiple addresses and any limits.
-- Whether an address can be marked as default, and how default selection or deletion should behave.
-- Which address fields checkout and shipping workflows require.
+Approved address/API design must be preserved while implementing the remaining work:
 
-No Task 10 model, API, validation, or default-address behavior has been decided or implemented.
+- Province is derived through City and is not stored separately on CustomerAddress.
+- Customer ownership is assigned from the authenticated session, never from request data.
+- Customer addresses are customer-only; staff, superusers, and inactive users are not customer API principals.
+- Address API contract, normalization, nullable-field PATCH semantics, effective recipient phone behavior, active/inactive city handling, default-address rules, row-lock ordering, and response schemas are defined in the project decisions.
+- Future orders must store an immutable address snapshot at final order submission; there is no order model yet.
 
-## Phase 3 — Frontend Foundation
+## Phase 4 — Frontend Foundation
 
-- [ ] React + TypeScript + Vite setup
-- [ ] RTL and Persian localization
-- [ ] MEDISA branding and design system
-- [ ] Routing and application layout
-- [ ] Authentication screens
-- [ ] Session handling and protected routes
-- [ ] Backend API integration
+**Status: Not started**
 
-## Phase 4 — Store Core
+- [ ] Initialize React + TypeScript + Vite.
+- [ ] Implement Persian RTL layout and MEDISA design system.
+- [ ] Add routing, application layout, and authentication screens.
+- [ ] Integrate session handling, CSRF, and protected routes with the Django API.
 
-- [ ] Product catalog
-- [ ] Product categories
-- [ ] Product variants
-- [ ] Inventory and stock management
-- [ ] Product search and filtering
-- [ ] Shopping cart
-- [ ] Checkout
-- [ ] Order creation and order history
+## Phase 5 — Store Core
 
-## Phase 5 — Commerce and Operations
+**Status: Planned**
 
-- [ ] Payment gateway integration
-- [ ] Shipping and delivery
-- [ ] Discounts and promotional codes
-- [ ] Content management
-- [ ] Administrative workflows
-- [ ] Production deployment and monitoring
+- [ ] Product catalog, categories, product variants, and inventory.
+- [ ] Search and filtering.
+- [ ] Shopping cart.
+- [ ] Checkout and order creation/history.
+- [ ] Immutable delivery-address snapshots on order submission.
+
+## Phase 6 — Commerce and Operations
+
+**Status: Planned**
+
+- [ ] Payment gateway integration.
+- [ ] Shipping and delivery workflows.
+- [ ] Discounts and promotional codes.
+- [ ] Content management and administration workflows.
+- [ ] Production deployment, monitoring, and operational hardening.
+
+## Verification and Current Repository State
+
+- Latest full backend test run: **284 tests passed** using the isolated test settings and the existing `test_medisa_db` database.
+- Migration consistency check: `makemigrations --check --dry-run` reported no changes.
+- The production database `medisa_db` was preserved; tests were run against the separate test database.
+- The approved geographic import was performed once and verified; do not rerun it as part of routine testing.
+- Latest pushed commit: `1d20144` — `feat: import approved Iranian geographic data`.
+- Branch: `main`, pushed to `origin/main`.
+- Frontend directory exists but has not been initialized as a React/Vite application.
 
 ## Project Safety Rules
 
-1. Never delete, recreate, or reset the existing PostgreSQL database.
-2. Keep the real `backend/.env` private. Never commit or share its contents.
-3. Review code changes before applying them to the main project.
-4. Run relevant tests after every implementation task.
-5. Check migration changes carefully before applying them to the database.
-6. Avoid unrelated refactoring and unnecessary dependencies.
-7. Preserve existing functionality unless a change is explicitly planned.
-8. Keep API authentication session-based unless the architecture is deliberately reviewed and changed.
-9. Never introduce JWT or token authentication; the architecture is Django sessions + CSRF.
-10. Never commit or push without explicit instruction.
-11. Never modify the existing User model or existing migrations without explicit approval.
-
-## Current Git Status
-
-- Main branch: `main`, synchronized with `origin/main`; working tree clean as verified on 2026-12-03.
-- Latest commit: `b0639f3` (`feat: add OTP verification and session login`), pushed to `origin/main`.
-- Previous Task 9 Phase A/B commit: `81e4ab4` (`feat: add OTP request flow and Kavenegar SMS provider`).
+1. Preserve the existing PostgreSQL database `medisa_db`; never reset, drop, or recreate it.
+2. Keep the real `backend/.env` private and never commit its contents.
+3. Run automated tests only with `config.isolated_test_settings` against `test_medisa_db`; never run tests against the production database.
+4. Never run production migrations or data imports without explicit approval.
+5. Review code and migration changes before applying them.
+6. Do not change the custom User model, existing migrations, or authentication architecture outside an explicitly approved task.
+7. Keep authentication session-based with CSRF; do not introduce JWT or token authentication.
+8. Do not commit or push without explicit instruction.
+9. Keep source datasets and import provenance versioned; do not fetch geographic source data at runtime.
+10. Do not mark an API or workflow complete until implementation and tests verify it.
