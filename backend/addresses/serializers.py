@@ -121,6 +121,10 @@ class CustomerAddressWriteSerializer(serializers.ModelSerializer):
 
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
+            if "province_id" in data and "city_id" not in data:
+                raise serializers.ValidationError({
+                    "province_id": ["province_id requires city_id."]
+                })
             forbidden = sorted(_SERVER_CONTROLLED_FIELDS.intersection(data))
             if forbidden:
                 raise serializers.ValidationError({
