@@ -6,16 +6,19 @@ from rest_framework.test import APIClient
 from locations.models import City, Province
 
 
-@override_settings(
-    CACHES={
-        "default": {
-            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-            "LOCATION": "locations-public-api-tests",
-        }
-    }
-)
 class PublicLocationAPITests(TestCase):
     def setUp(self):
+        self.cache_override = override_settings(
+            CACHES={
+                "default": {
+                    "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                    "LOCATION": f"locations-public-api-tests-{self._testMethodName}",
+                }
+            }
+        )
+        self.cache_override.enable()
+        self.addCleanup(self.cache_override.disable)
+
         self.client = APIClient()
         self.active_province = Province.objects.create(name="استان فعال")
         self.other_province = Province.objects.create(name="استان دیگر")
