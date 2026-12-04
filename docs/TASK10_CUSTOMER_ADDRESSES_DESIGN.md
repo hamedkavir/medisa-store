@@ -1,10 +1,10 @@
 # MEDISA — Task 10: Customer Addresses and Geographic Reference Data
-## Technical Design Specification
+## Original Technical Design and As-built Record
 
-**Status:** All design decisions approved; implementation not started
-**Phase:** Phase 2
-**Implementation:** Not started
-**Data import:** Not performed
+**Status:** Implemented and merged (2026-12-04); see the as-built status section below
+**Phase:** Phase 3
+**Implementation:** Complete in code and tests
+**Data import:** Approved 1404 release imported and verified
 
 ---
 
@@ -332,4 +332,62 @@ All Task 10 design decisions are approved and recorded in this document. No desi
 
 ---
 
-**Implementation remains not started. Geographic data has not been imported.**
+**Historical note:** The design text above records the approved pre-implementation specification. The as-built section at the beginning of this document records delivered behavior and supersedes stale status statements in the historical design.
+
+
+---
+
+# As-built implementation status — 2026-12-04
+
+> **This status section supersedes the pre-implementation status statements in the original design record below.** The sections that follow preserve the approved design history. Where an old proposed endpoint, field, response, or implementation detail differs from the current code, the current code and its tests are authoritative.
+
+## Delivery status
+
+Task 10A–10D implementation is complete and merged into `main` in commit `d52dae0` (`feat: add customer address API`). The recorded full backend test run completed 323 tests successfully using the isolated test runner.
+
+- Geographic reference models, source/release records, import tooling, and the approved 1404 dataset are implemented.
+- The approved geographic release is imported: 31 provinces and 1,481 cities.
+- Public read-only Province and City APIs are implemented.
+- The CustomerAddress model and customer address APIs are implemented.
+- The real primary database `medisa_db` must be preserved. The guarded migration `addresses.0002_replace_address_line_with_district_and_street` has **not** been applied to that database; do not bypass its guard or apply it without separate review and explicit approval.
+
+## Actual public geographic API
+
+| Method | Endpoint | Behavior |
+|---|---|---|
+| GET | `/api/v1/locations/provinces/` | Public list of active provinces |
+| GET | `/api/v1/locations/cities/` | Public list of active cities; optional `province_id` query parameter |
+
+Both endpoints are read-only and paginated. Cities are limited to active cities belonging to active provinces. The city response includes `id`, `name`, and `province_id`.
+
+## Actual customer address API
+
+| Method | Endpoint | Behavior |
+|---|---|---|
+| GET, POST | `/api/v1/account/addresses/` | List or create the authenticated customer's addresses |
+| GET, PATCH, DELETE | `/api/v1/account/addresses/{id}/` | Retrieve, partially update, or delete an owned address |
+| POST | `/api/v1/account/addresses/{id}/set-default/` | Set an owned address as default |
+
+These endpoints require an active customer session. Address lookups are scoped to the authenticated customer; foreign or missing IDs are not disclosed. State-changing requests retain session/CSRF protections.
+
+## Actual address data contract
+
+- `CustomerAddress` stores a City foreign key; Province is derived from `city.province`.
+- Current address text fields include `district` and `street` (not the former `address_line` field).
+- The API accepts `city_id`; `province_id` is optional on create/update only for city/province consistency validation. A province without a city is rejected.
+- The response contains nested `city` and `province` objects, the effective recipient phone, and address/default/timestamp fields.
+- Customer ownership and `is_default` are server-controlled.
+- Optional fields support explicit clearing; a missing PATCH field remains unchanged.
+- Default-address operations use transactional customer-first locking and a conditional unique database constraint. When the default is deleted, the oldest remaining address (then lowest primary key) is promoted.
+
+## Verification and source of truth
+
+The current implementation is defined by:
+- `backend/locations/views.py` and `backend/locations/serializers.py`
+- `backend/addresses/models.py`
+- `backend/addresses/serializers.py`
+- `backend/addresses/services.py` and `backend/addresses/views.py`
+- `backend/config/api_urls.py`
+- Corresponding tests in the `locations` and `addresses` apps
+
+For current behavior, consult those files and their tests rather than treating the original pre-implementation proposal below as an API reference.
