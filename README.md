@@ -2,67 +2,90 @@
 
 > استایل تو، امضای تو
 
-MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce store for customers in Iran.
+MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce project for customers in Iran.
 
-**Status:** early development. The backend skeleton (Django project and a custom phone-number-based `User` model) exists. The storefront, API endpoints and frontend application are not built yet.
+**Current status (2026-12-04):** the Django backend foundation and phone/OTP session authentication are implemented. The geographic reference-data foundation is implemented and the approved 1404 dataset has been imported. The customer address model exists; address and public location APIs are still pending. The React frontend has not been initialized.
 
 ## Architecture
 
-| Layer | Technology |
+| Layer | Technology / status |
 |---|---|
-| Frontend (planned) | React, TypeScript, Vite, React Router, TanStack Query, React Hook Form, Zod |
 | Backend | Python 3.14, Django 6.1, Django REST Framework |
 | Database | PostgreSQL 18 |
+| Authentication | Phone number + OTP, Django sessions, CSRF |
+| Frontend | React, TypeScript, Vite — planned, not initialized |
+| Localization | Persian (Farsi), RTL |
+| Timezone | Asia/Tehran |
 
-All user-facing UI is Persian and RTL. Code and technical documentation are in English.
+Authentication is session-based. The project does not use JWT or bearer-token authentication. The intended frontend/API deployment is same-origin, using Django session cookies and CSRF protection.
+
+## Implemented backend capabilities
+
+- Custom Django User model using a normalized Iranian phone number as the login identifier.
+- Secure phone-based Django admin and staff/customer password handling.
+- DRF API foundation with JSON-only responses, session authentication, global authenticated permissions, pagination, and throttling.
+- Public health endpoint: `GET /api/v1/health/`.
+- CSRF bootstrap: `GET /api/v1/auth/csrf/`.
+- Current user: `GET /api/v1/auth/me/`.
+- Session logout: `POST /api/v1/auth/logout/`.
+- OTP request and verification:
+  - `POST /api/v1/auth/otp/request/`
+  - `POST /api/v1/auth/otp/verify/`
+- Console development SMS provider and Kavenegar provider integration.
+- Geographic models and auditable, versioned source-release/import tooling.
+- Approved 1404 geographic data imported and verified: 31 provinces and 1,481 cities.
+- CustomerAddress model foundation and database constraint for one default address per customer.
+
+**Not implemented yet:** customer address CRUD/set-default APIs, public province/city APIs, and the React storefront.
+
+## Repository layout
 
 ```text
 medisa-store/
 ├── backend/
-│   ├── .venv/              # local virtual environment (not committed)
+│   ├── accounts/             # User model, phone normalization, OTP and auth APIs
+│   ├── addresses/            # CustomerAddress model; APIs pending
+│   ├── config/               # Django settings and versioned API configuration
+│   ├── data/
+│   │   ├── 1404/iran.csv      # Approved geographic source dataset
+│   │   └── geo_1404.xlsx     # Source workbook retained for reference
+│   ├── locations/            # Province/city and geographic release/import tooling
+│   ├── .env.example          # Environment template
 │   ├── manage.py
-│   ├── requirements.txt
-│   ├── .env.example        # template; copy to .env (never commit .env)
-│   ├── config/             # Django project settings and URLs
-│   └── accounts/           # custom User model (login by phone number)
-├── frontend/               # exists but is empty; not yet initialized as a Vite/React app
+│   └── requirements.txt
+├── frontend/                 # Not initialized yet
+├── PLAN.md                   # Current project plan and task status
 └── README.md
 ```
 
 ## Windows prerequisites
 
-- **Python 3.14** (the `py` launcher is recommended)
-- **PostgreSQL 18** with `psql` available (see the note in the database section)
-- **Git**
-- **Node.js** (current LTS) is only needed once the frontend is initialized
+- Python 3.14
+- PostgreSQL 18
+- Git
+- Node.js (current LTS) when frontend development begins
 
-The commands below are for PowerShell. Run them from the repository root unless a `cd` says otherwise.
+The commands below use PowerShell.
 
 ## Backend setup
 
-### 1. Create and activate the virtual environment
+### 1. Create or activate the virtual environment
 
-The virtual environment lives in `backend\.venv`.
+The backend virtual environment is expected at `backend\.venv`.
 
-If `backend\.venv` already exists, skip the creation command and only activate it.
+If it does not exist yet:
 
 ```powershell
-# Only if backend\.venv does not exist yet:
 py -3.14 -m venv backend\.venv
+```
 
-# Always:
+Activate it from the repository root:
+
+```powershell
 & .\backend\.venv\Scripts\Activate.ps1
 ```
 
-If PowerShell blocks the activation script, allow local scripts for your user and retry:
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
-```
-
-### 2. Install backend requirements
-
-Run this on a fresh environment. If your environment already has the pinned versions installed, there is nothing to do.
+### 2. Install dependencies
 
 ```powershell
 python -m pip install -r backend\requirements.txt
@@ -70,90 +93,91 @@ python -m pip install -r backend\requirements.txt
 
 ### 3. Configure environment variables
 
-If `backend\.env` already exists, keep it and skip the copy command.
+If `backend\.env` already exists, preserve it. Otherwise copy the example:
 
 ```powershell
 Copy-Item backend\.env.example backend\.env
 ```
 
-Edit `backend\.env` and replace every `REPLACE_WITH_*` placeholder. The settings refuse to start while placeholders or required values are missing.
+Edit `backend\.env` and provide real local values. Never commit or share the real file.
 
-| Variable | Purpose |
-|---|---|
-| `DJANGO_SECRET_KEY` | Django secret key. Generate a new one (see below). |
-| `DJANGO_DEBUG` | `True` for local development only. Must be `False` in production. |
-| `DJANGO_ALLOWED_HOSTS` | Comma-separated hosts. Required when `DJANGO_DEBUG` is `False`. |
-| `DJANGO_EMAIL_BACKEND` | Optional in debug mode (console backend). Required when `DJANGO_DEBUG` is `False`. |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | PostgreSQL credentials. |
-| `DB_HOST`, `DB_PORT` | Default `127.0.0.1` and `5432`. |
+Important settings include:
 
-Generate a secret key and paste it into `DJANGO_SECRET_KEY` (keep it in double quotes):
+- `DJANGO_SECRET_KEY`
+- `DJANGO_DEBUG`
+- `DJANGO_ALLOWED_HOSTS`
+- `DB_NAME`, `DB_USER`, `DB_PASSWORD`
+- `DB_HOST`, `DB_PORT`
+- OTP HMAC keys and the selected SMS provider settings
 
-```powershell
-python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
-```
+### 4. Database safety
 
-Never commit `backend\.env` or share its contents.
+The existing MEDISA database is named `medisa_db`. If it already exists, preserve it. Never drop, recreate, or reset it to get a clean development environment.
 
-### 4. PostgreSQL database and user (fresh installation only)
+For a fresh installation only, create a PostgreSQL role and database according to your local security requirements, then configure the connection in `backend\.env`.
 
-> **Skip this step if `medisa_db` and `medisa_user` already exist.** The commands below are only for a fresh installation on a machine that has no MEDISA database yet. Never drop or recreate an existing database that holds data.
+Production/local application migrations must be reviewed and explicitly approved before they are applied. Do not run geographic imports again as part of routine setup; the approved 1404 release has already been imported into the project database.
 
-Open `psql` as a PostgreSQL administrator. The `psql` executable is typically in the `bin` folder of your PostgreSQL installation. Add that folder to `PATH` or use the SQL Shell shortcut from the installer.
+### 5. Run the backend
+
+From the repository root:
 
 ```powershell
-psql -h 127.0.0.1 -U postgres
-```
-
-Then run the following SQL. Choose your own strong password and use the same one in `DB_PASSWORD`:
-
-```sql
-CREATE ROLE medisa_user WITH LOGIN PASSWORD 'CHOOSE_A_STRONG_PASSWORD';
-CREATE DATABASE medisa_db OWNER medisa_user ENCODING 'UTF8';
-```
-
-To run `python manage.py test`, Django has to create a temporary test database, so the role needs permission to do so. This is for development machines only:
-
-```sql
-ALTER ROLE medisa_user CREATEDB;
-```
-
-### 5. Run migrations and start the backend
-
-```powershell
-cd backend
-python manage.py migrate
-python manage.py createsuperuser
+Set-Location backend
+python manage.py check
 python manage.py runserver
 ```
 
-- `migrate` applies only unapplied migrations. Do not delete or reset the database to "start clean".
-- Skip `createsuperuser` if you already have an admin account.
-- Users are identified by phone number in E.164 format, for example `+989121234567`.
-- The development server runs at `http://127.0.0.1:8000/`. The admin site is at `/admin/`.
+The development server is normally available at `http://127.0.0.1:8000/`. Django admin is at `/admin/`.
 
-### Useful commands
+## Tests and migration checks
 
-Run these from the `backend` directory:
+**Important:** never run the test suite against `medisa_db`. Use the isolated test settings and the separate, pre-provisioned `test_medisa_db` database.
+
+Set the test database credentials in the current PowerShell process (the password is requested securely):
 
 ```powershell
-python manage.py check                              # configuration check
-python manage.py makemigrations --check --dry-run   # detect model/migration drift without writing
-python manage.py test                               # run the test suite (currently empty)
+$env:MEDISA_TEST_DB_USER = "your_test_database_user"
+$securePassword = Read-Host "Test database password" -AsSecureString
+$env:MEDISA_TEST_DB_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
 ```
 
-## Frontend setup (future)
+Run the full suite from the `backend` directory:
 
-The `frontend/` directory exists but is empty. It has not been initialized as a Vite/React application yet. A later milestone will add:
+```powershell
+.\.venv\Scripts\python.exe manage.py test --keepdb --settings=config.isolated_test_settings
+```
 
-- a Vite + React + TypeScript app with Persian RTL layout and the MEDISA brand theme
-- React Router, TanStack Query, React Hook Form and Zod
-- a Vite dev-server proxy to the Django backend
+The latest verified full run completed **284 tests successfully**.
 
-Setup commands will be documented here when the frontend is initialized.
+Check model/migration consistency without creating a migration:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run --settings=config.isolated_test_settings
+```
+
+The isolated settings do not load the real `.env` file and target only `test_medisa_db`. Do not replace these settings with production settings when running tests.
+
+## Geographic data
+
+The approved source dataset is stored locally under `backend/data/1404/iran.csv`; the accompanying workbook is `backend/data/geo_1404.xlsx`. Geographic source data is versioned in the repository and is not fetched at runtime.
+
+The imported 1404 release contains:
+
+- 31 provinces
+- 1,481 independent cities
+- Source provenance and SHA-256 recorded in the database
+
+Future geographic updates must follow the dry-run, review, explicit approval, and atomic import workflow documented in the backend implementation. Do not run an import without explicit approval.
+
+## Project documentation
+
+See [PLAN.md](PLAN.md) for completed work, current Task 10 status, remaining milestones, verification results, and project safety rules.
 
 ## Security notes
 
-- Keep `backend\.env` out of version control. `.gitignore` already excludes `.env` files and keeps only `.env.example`.
-- Do not use development settings (`DJANGO_DEBUG=True`) in production.
-- Never commit real passwords, secret keys or database dumps.
+- Never commit `backend\.env`, real credentials, secret keys, database dumps, or private customer data.
+- Keep production and test databases separate.
+- Preserve session authentication and CSRF protections.
+- Do not introduce JWT/token authentication without a deliberate architecture review.
+- Review migrations and data operations before execution.
