@@ -1,8 +1,9 @@
+import re
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.http import Http404
-import re
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.serializers import as_serializer_error
 
