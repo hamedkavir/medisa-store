@@ -171,11 +171,9 @@ class AddressProvinceSerializer(serializers.ModelSerializer):
 
 
 class AddressCitySerializer(serializers.ModelSerializer):
-    province = AddressProvinceSerializer(read_only=True)
-
     class Meta:
         model = City
-        fields = ("id", "name", "province")
+        fields = ("id", "name")
 
 
 class CustomerAddressSerializer(serializers.ModelSerializer):
