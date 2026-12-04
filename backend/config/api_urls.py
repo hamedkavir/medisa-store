@@ -10,7 +10,7 @@ from accounts.views import (
     OTPVerifyView,
 )
 from config.api_views import HealthCheckView
-from locations.views import PublicCityListView, PublicProvinceListView
+from locations.views import CityListView, ProvinceListView
 
 app_name = "api"
 
@@ -21,6 +21,14 @@ urlpatterns = [
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/otp/request/", OTPRequestView.as_view(), name="auth-otp-request"),
     path("auth/otp/verify/", OTPVerifyView.as_view(), name="auth-otp-verify"),
-    path("locations/provinces/", PublicProvinceListView.as_view(), name="location-provinces"),
-    path("locations/cities/", PublicCityListView.as_view(), name="location-cities"),
+    path(
+        "locations/provinces/",
+        ProvinceListView.as_view(),
+        name="locations-provinces",
+    ),
+    path(
+        "locations/cities/",
+        CityListView.as_view(),
+        name="locations-cities",
+    ),
 ]

@@ -1,4 +1,4 @@
-"""Read-only public API views for active provinces and cities."""
+"""Public, read-only geographic reference APIs."""
 
 import re
 
@@ -7,51 +7,45 @@ from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny
 
 from locations.models import City, Province
-from locations.serializers import CitySerializer, ProvinceSerializer
-
+from locations.serializers import CityPublicSerializer, ProvincePublicSerializer
 
 _MAX_BIGINT = 9_223_372_036_854_775_807
-_ASCII_POSITIVE_INTEGER = re.compile(r"[1-9][0-9]*", re.ASCII)
+# ASCII digits only: int() would also accept Persian/Arabic-Indic digits.
+_ASCII_ID_PATTERN = re.compile(r"\A[0-9]{1,19}\Z")
 
 
-def _province_id_from_query(request):
-    raw_value = request.query_params.get("province_id")
-    if raw_value is None:
-        return None
-    if not _ASCII_POSITIVE_INTEGER.fullmatch(raw_value):
-        raise ValidationError(
-            {"province_id": "Enter a valid positive integer province ID."}
-        )
-    value = int(raw_value)
-    if value > _MAX_BIGINT:
-        raise ValidationError(
-            {"province_id": "Enter a valid positive integer province ID."}
-        )
-    return value
-
-
-class PublicProvinceListView(ListAPIView):
-    """List active provinces without exposing source/import metadata."""
+class ProvinceListView(ListAPIView):
+    """List active provinces. Public; the global IsAuthenticated is overridden."""
 
     permission_classes = (AllowAny,)
-    serializer_class = ProvinceSerializer
+    serializer_class = ProvincePublicSerializer
 
     def get_queryset(self):
-        return Province.objects.filter(is_active=True).order_by("name", "pk")
+        return Province.objects.filter(is_active=True).order_by("name", "id")
 
 
-class PublicCityListView(ListAPIView):
-    """List active cities belonging to active provinces."""
+class CityListView(ListAPIView):
+    """List active cities of active provinces, optionally for one province."""
 
     permission_classes = (AllowAny,)
-    serializer_class = CitySerializer
+    serializer_class = CityPublicSerializer
 
     def get_queryset(self):
-        queryset = City.objects.filter(
-            is_active=True,
-            province__is_active=True,
-        ).select_related("province")
-        province_id = _province_id_from_query(self.request)
+        queryset = City.objects.filter(is_active=True, province__is_active=True)
+        province_id = self._parse_province_id()
         if province_id is not None:
             queryset = queryset.filter(province_id=province_id)
-        return queryset.order_by("name", "province__name", "pk")
+        return queryset.order_by("name", "id")
+
+    def _parse_province_id(self):
+        values = self.request.query_params.getlist("province_id")
+        if not values:
+            return None
+
+        error = ValidationError({"province_id": ["Enter a valid province ID."]})
+        if len(values) != 1 or _ASCII_ID_PATTERN.fullmatch(values[0]) is None:
+            raise error
+        province_id = int(values[0])
+        if not 1 <= province_id <= _MAX_BIGINT:
+            raise error
+        return province_id

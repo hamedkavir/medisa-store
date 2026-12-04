@@ -1,19 +1,21 @@
-"""Public serializers for geographic reference data."""
+"""Read-only public serializers for geographic reference data."""
 
 from rest_framework import serializers
 
 from locations.models import City, Province
 
 
-class ProvinceSerializer(serializers.ModelSerializer):
+class ProvincePublicSerializer(serializers.ModelSerializer):
     class Meta:
         model = Province
         fields = ("id", "name")
+        read_only_fields = fields
 
 
-class CitySerializer(serializers.ModelSerializer):
+class CityPublicSerializer(serializers.ModelSerializer):
     province_id = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = City
         fields = ("id", "name", "province_id")
+        read_only_fields = fields
