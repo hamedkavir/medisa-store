@@ -1,4 +1,5 @@
 import re
+from collections.abc import Mapping
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
@@ -36,8 +37,11 @@ class IdentifierField(serializers.Field):
 
 
 class AddressTextField(serializers.Field):
+    default_error_messages = {"invalid": "Expected a text value."}
+
     def __init__(self, *args, **kwargs):
         self.max_length = kwargs.pop("max_length", None)
+        self.allow_blank = kwargs.pop("allow_blank", False)
         super().__init__(*args, **kwargs)
 
     def to_internal_value(self, data):
@@ -74,6 +78,8 @@ class PostalCodeField(serializers.Field):
 
 
 class RecipientPhoneField(serializers.Field):
+    default_error_messages = {"invalid": "Expected a text value."}
+
     def to_internal_value(self, data):
         if not isinstance(data, str):
             self.fail("invalid")
@@ -114,7 +120,7 @@ class CustomerAddressWriteSerializer(serializers.ModelSerializer):
         )
 
     def to_internal_value(self, data):
-        if isinstance(data, dict):
+        if isinstance(data, Mapping):
             forbidden = sorted(_SERVER_CONTROLLED_FIELDS.intersection(data))
             if forbidden:
                 raise serializers.ValidationError({
