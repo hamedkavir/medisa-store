@@ -254,7 +254,8 @@ class CustomerAddressAPITests(TestCase):
     def test_only_json_is_rendered(self):
         response = self.client.get(self.list_url, HTTP_ACCEPT="text/html")
         self.assertEqual(response.status_code, 406)
-\n    def test_pagination_defaults_to_twenty_and_caps_at_one_hundred(self):
+
+    def test_pagination_defaults_to_twenty_and_caps_at_one_hundred(self):
         for index in range(22):
             self.create_address(
                 street=f"خیابان {index}",
