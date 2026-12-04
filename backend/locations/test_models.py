@@ -41,12 +41,13 @@ class LocationsModelTests(TestCase):
         Province.objects.create(name="تهران")
         self.assert_integrity_error(lambda: Province.objects.create(name="تهران"))
 
-    def test_city_name_is_unique_within_province(self):
-        province = Province.objects.create(name="تهران")
-        City.objects.create(name="نمونه", province=province)
-        self.assert_integrity_error(
-            lambda: City.objects.create(name="نمونه", province=province)
-        )
+    def test_same_city_name_is_allowed_within_province(self):
+        province = Province.objects.create(name="کرمان")
+
+        city_a = City.objects.create(name="علی آباد", province=province)
+        city_b = City.objects.create(name="علی آباد", province=province)
+
+        self.assertNotEqual(city_a.pk, city_b.pk)
 
     def test_same_city_name_is_allowed_in_different_provinces(self):
         province_a = Province.objects.create(name="استان الف")
@@ -266,6 +267,23 @@ class LocationsModelTests(TestCase):
             GeographicDataRelease.objects.filter(pk=release.pk).update(
                 lifecycle_state=GeographicDataRelease.LifecycleState.APPROVED
             )
+        release.lifecycle_state = GeographicDataRelease.LifecycleState.APPROVED
+
+        with self.assertRaises(ValidationError):
+            GeographicDataRelease.objects.bulk_update(
+                [release],
+                ["lifecycle_state"],
+            )
+        release.lifecycle_state = GeographicDataRelease.LifecycleState.APPROVED
+
+        with self.assertRaises(ValidationError):
+            release.save(update_fields=("lifecycle_state",))
+
+        release.refresh_from_db()
+        self.assertEqual(
+            release.lifecycle_state,
+            GeographicDataRelease.LifecycleState.DRAFT,
+        )
 
         skipped_release = GeographicDataRelease(
             source_url="https://example.test/other-geography.csv",

@@ -43,12 +43,7 @@ class City(models.Model):
     is_active = models.BooleanField(default=True)
 
     class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=("province", "name"),
-                name="loc_city_province_name_uniq",
-            ),
-        ]
+        pass
 
     def __str__(self):
         return f"{self.name} ({self.province})"
