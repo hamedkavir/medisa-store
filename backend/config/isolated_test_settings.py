@@ -14,9 +14,9 @@ import sys
 from django.core.exceptions import ImproperlyConfigured
 
 
-if "config.settings" in sys.modules or "config.test_settings" in sys.modules:
+if os.environ.get("DJANGO_SETTINGS_MODULE") != "config.isolated_test_settings":
     raise ImproperlyConfigured(
-        "Load config.isolated_test_settings before importing other project settings."
+        "Use backend/manage_isolated_tests.py to load isolated test settings."
     )
 
 
