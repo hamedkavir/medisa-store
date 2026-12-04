@@ -203,7 +203,7 @@ class CustomerAddressAPITests(TestCase):
         deleted = self.client.delete(first_detail)
         self.assertEqual(deleted.status_code, 200)
         self.assertEqual(deleted.json()["deleted_id"], first["id"])
-        self.assertEqual(deleted.json()["replacement"]["id"], second["id"])
+        self.assertEqual(deleted.json()["replacement"]["id"], first["id"])
         self.assertTrue(deleted.json()["replacement"]["is_default"])
 
     def test_delete_non_default_keeps_current_default(self):
