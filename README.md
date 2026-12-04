@@ -92,35 +92,35 @@ The commands below use PowerShell.
 
 ### 1. Create or activate the virtual environment
 
-The backend virtual environment is expected at `backend\\.venv`.
+The backend virtual environment is expected at `backend\.venv`.
 
 If it does not exist yet:
 
 ```powershell
-py -3.14 -m venv backend\\.venv
+py -3.14 -m venv backend\.venv
 ```
 
 Activate it from the repository root:
 
 ```powershell
-& .\\backend\\.venv\\Scripts\\Activate.ps1
+& .\backend\.venv\Scripts\Activate.ps1
 ```
 
 ### 2. Install dependencies
 
 ```powershell
-python -m pip install -r backend\\requirements.txt
+python -m pip install -r backend\requirements.txt
 ```
 
 ### 3. Configure environment variables
 
-If `backend\\.env` already exists, preserve it. Otherwise copy the example:
+If `backend\.env` already exists, preserve it. Otherwise copy the example:
 
 ```powershell
-Copy-Item backend\\.env.example backend\\.env
+Copy-Item backend\.env.example backend\.env
 ```
 
-Edit `backend\\.env` and provide real local values. Never commit or share the real file.
+Edit `backend\.env` and provide real local values. Never commit or share the real file.
 
 Important settings include:
 
@@ -135,7 +135,7 @@ Important settings include:
 
 The existing MEDISA database is named `medisa_db`. If it already exists, preserve it. Never drop, recreate, or reset it to get a clean development environment.
 
-For a fresh installation only, create a PostgreSQL role and database according to your local security requirements, then configure the connection in `backend\\.env`.
+For a fresh installation only, create a PostgreSQL role and database according to your local security requirements, then configure the connection in `backend\.env`.
 
 Review every migration before applying it to the existing database. In particular, `addresses.0002_replace_address_line_with_district_and_street` contains a data-preservation guard and has **not** been applied to the existing primary database. Do not bypass its guard or apply it without a separate review and explicit approval.
 
@@ -160,7 +160,7 @@ The development server is normally available at `http://127.0.0.1:8000/`. Django
 From the `backend` directory, run the full suite with:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe manage_isolated_tests.py test --keepdb
+.\.venv\Scripts\python.exe manage_isolated_tests.py test --keepdb
 ```
 
 The latest recorded full-suite verification completed **323 tests successfully**.
@@ -168,7 +168,7 @@ The latest recorded full-suite verification completed **323 tests successfully**
 Check model/migration consistency without creating a migration:
 
 ```powershell
-.\\.venv\\Scripts\\python.exe manage.py makemigrations --check --dry-run --settings=config.isolated_test_settings
+.\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run --settings=config.isolated_test_settings
 ```
 
 The isolated settings target the test database. Do not replace them with production settings when running tests.
@@ -193,7 +193,7 @@ Future geographic updates must follow the dry-run, review, explicit approval, an
 
 ## Security notes
 
-- Never commit `backend\\.env`, real credentials, secret keys, database dumps, or private customer data.
+- Never commit `backend\.env`, real credentials, secret keys, database dumps, or private customer data.
 - Keep production and test databases separate.
 - Preserve session authentication and CSRF protections.
 - Do not introduce JWT/token authentication without a deliberate architecture review.
