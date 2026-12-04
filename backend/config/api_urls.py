@@ -2,6 +2,7 @@
 
 from django.urls import path
 
+from addresses.views import AddressDetailView, AddressListCreateView, AddressSetDefaultView
 from accounts.views import (
     CurrentUserView,
     CsrfTokenView,
