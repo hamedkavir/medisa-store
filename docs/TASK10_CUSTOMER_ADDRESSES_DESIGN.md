@@ -339,7 +339,7 @@ All Task 10 design decisions are approved and recorded in this document. No desi
 
 # As-built implementation status — 2026-12-04
 
-> **This status section supersedes the pre-implementation status statements in the original design record below.** The sections that follow preserve the approved design history. Where an old proposed endpoint, field, response, or implementation detail differs from the current code, the current code and its tests are authoritative.
+> **The sections 1–13 below preserve the pre-implementation design history; they are not the current API specification.** The as-built status section at the end of this document records delivered behavior and is authoritative wherever the original proposal differs from current code.
 
 ## Delivery status
 
@@ -390,4 +390,4 @@ The current implementation is defined by:
 - `backend/config/api_urls.py`
 - Corresponding tests in the `locations` and `addresses` apps
 
-For current behavior, consult those files and their tests rather than treating the original pre-implementation proposal below as an API reference.
+For current behavior, consult those files and their tests rather than treating sections 1–13 above as the current API reference.
