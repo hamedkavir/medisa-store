@@ -134,7 +134,7 @@ class CustomerAddressWriteSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
     def validate(self, attrs):
-        raw = self.initial_data if isinstance(self.initial_data, dict) else {}
+        raw = self.initial_data if isinstance(self.initial_data, Mapping) else {}
         has_city = "city_id" in raw
         has_province = "province_id" in raw
         if has_province and not has_city:
