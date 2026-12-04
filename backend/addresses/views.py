@@ -1,11 +1,14 @@
-from django.http import Http404
 from rest_framework import generics, status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from addresses.permissions import IsActiveCustomer
-from addresses.serializers import CustomerAddressSerializer, CustomerAddressWriteSerializer
+from addresses.serializers import (
+    CustomerAddressSerializer,
+    CustomerAddressWriteSerializer,
+)
+from addresses.models import CustomerAddress
 from addresses.services import (
     create_address,
     delete_address,
@@ -13,8 +16,6 @@ from addresses.services import (
     set_default_address,
     update_address,
 )
-from addresses.models import CustomerAddress
-
 
 class AddressListCreateView(generics.ListAPIView):
     permission_classes = (IsAuthenticated, IsActiveCustomer)
