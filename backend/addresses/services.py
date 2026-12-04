@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.http import Http404
+import re
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.serializers import as_serializer_error
 
@@ -10,15 +11,18 @@ from addresses.permissions import is_active_customer
 
 
 _MAX_BIGINT = 9_223_372_036_854_775_807
+_ASCII_ID = re.compile(r"\\A[0-9]{1,19}\\Z")
 
 
 def _require_valid_id(value):
     if isinstance(value, bool):
         raise Http404
-    try:
+    if isinstance(value, int):
+        pass
+    elif isinstance(value, str) and _ASCII_ID.fullmatch(value):
         value = int(value)
-    except (TypeError, ValueError, OverflowError):
-        raise Http404 from None
+    else:
+        raise Http404
     if not 1 <= value <= _MAX_BIGINT:
         raise Http404
     return value
