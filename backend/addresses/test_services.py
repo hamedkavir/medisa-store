@@ -1,3 +1,4 @@
+from django.http import Http404
 from django.test import TestCase
 from rest_framework.exceptions import PermissionDenied
 
@@ -48,7 +49,7 @@ class AddressServiceTests(TestCase):
 
     def test_owned_lookup_hides_foreign_addresses(self):
         address = create_address(self.user, self.data())
-        with self.assertRaises(Exception):
+        with self.assertRaises(Http404):
             get_owned_address(self.other, address.pk)
 
     def test_user_cannot_create_address_when_inactive(self):
