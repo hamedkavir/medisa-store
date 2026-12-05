@@ -2,6 +2,28 @@
 
 Notable project changes are recorded here in reverse chronological order.
 
+## 2026-12-05
+
+### Added
+- React + TypeScript + Vite frontend foundation, Persian RTL design system, application routing, store layout, page UIs, shared `AuthProvider`, and Vite development proxy.
+- Real same-origin authentication flow through the Vite proxy: CSRF bootstrap, OTP request, OTP verification, session login, `/api/v1/auth/me/` session persistence, and logout.
+
+### Changed
+- README and PLAN now reflect the implemented frontend foundation and real authentication integration.
+- Frontend page UIs exist for Home, Catalog, Search, Product, Cart, Wishlist, Checkout, and Account, but store-domain product/cart/wishlist/checkout/order backend APIs are not yet integrated.
+- The frontend customer-address management page and production same-origin deployment are not yet implemented or verified.
+
+### Verification
+- Real browser integration test against the actual Django backend and actual Vite frontend; no mock or fetch stub was used.
+- A previously unregistered test number returned `USER_NOT_FOUND` before testing.
+- OTP request returned HTTP 200; the development console provider was used to obtain the OTP privately.
+- OTP verification returned HTTP 200 and automatically created a normal customer account.
+- The login success screen appeared, and `/account` loaded the account information.
+- A full page reload followed by `GET /api/v1/auth/me/` returned HTTP 200, confirming the session persisted.
+- `GET /api/v1/auth/csrf/` returned HTTP 200. `POST /api/v1/auth/logout/` returned HTTP 200. After reload, `GET /api/v1/auth/me/` returned HTTP 403, confirming session invalidation.
+- An earlier failed test used a staff/superuser number. Current policy intentionally denies OTP customer login to staff, superuser, and inactive accounts. The challenge was consumed but login was rejected; this matches backend tests and is not an OTP defect.
+- No phone number, OTP value, cookie, CSRF token, or personal data is recorded.
+
 ## 2026-12-04
 
 ### Added

@@ -1,6 +1,6 @@
 # MEDISA — Project Plan
 
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 
 ## Project Overview
 
@@ -8,7 +8,7 @@ MEDISA (مدیسا) is a Persian-language, right-to-left (RTL) women's fashion e
 
 - Backend: Python 3.14, Django 6.1, Django REST Framework
 - Database: PostgreSQL 18
-- Frontend: React, TypeScript, Vite (not initialized yet)
+- Frontend: React, TypeScript, Vite (implemented; shared auth state and Vite development proxy)
 - Authentication: Iranian phone number + OTP, Django sessions and CSRF
 - Localization: Persian (Farsi), RTL; timezone: Asia/Tehran
 - Deployment architecture: same-origin frontend/API; no JWT or bearer-token authentication
@@ -87,15 +87,16 @@ MEDISA (مدیسا) is a Persian-language, right-to-left (RTL) women's fashion e
 
 ## Phase 4 — Frontend Foundation
 
-**Status: Next**
+**Status: Completed — Frontend foundation, page UIs, and authentication integration**
 
-- [ ] Initialize React + TypeScript + Vite in `frontend/`.
-- [ ] Establish the MEDISA design tokens and responsive component foundation.
-- [ ] Implement Persian RTL document/layout behavior and typography.
-- [ ] Add application routing and shared layouts.
-- [ ] Build login/OTP screens and authenticated application flow.
-- [ ] Integrate same-origin Django session cookies and CSRF bootstrap.
-- [ ] Add frontend environment/configuration and development workflow without introducing unnecessary CORS or token auth.
+- [x] Initialize React + TypeScript + Vite in `frontend/`.
+- [x] Establish the MEDISA design tokens and responsive component foundation.
+- [x] Implement Persian RTL document/layout behavior and typography.
+- [x] Add application routing and shared layouts.
+- [x] Build login/OTP screens and authenticated application flow.
+- [x] Integrate same-origin Django session cookies and CSRF bootstrap.
+- [x] Add frontend environment/configuration and development workflow without introducing unnecessary CORS or token auth.
+- [x] Real Django + Vite integration test verified on 2026-12-05: new-customer OTP registration, session persistence after reload, and logout through the Vite development proxy; no mock/fetch stub.
 
 Brand direction:
 - Tagline: «استایل تو، امضای تو»
@@ -106,7 +107,7 @@ Brand direction:
 
 ## Phase 5 — Store Core
 
-**Status: Planned**
+**Status: Planned — store-domain backend APIs. Frontend page UIs exist for Home, Catalog, Search, Product, Cart, Wishlist, Checkout, and Account, but they are not yet connected to real product/cart/wishlist/checkout/order data.**
 
 - [ ] Product catalog and categories.
 - [ ] Product attributes, variants, and inventory.
@@ -128,11 +129,14 @@ Brand direction:
 ## Verification and Repository State
 
 - Latest recorded full backend test run: **323 tests passed** using the isolated test runner and the separate `test_medisa_db` database.
+- Latest recorded real frontend/backend auth integration test (2026-12-05): successful new-customer OTP registration, session persistence after reload, and logout using the real Django backend and real Vite frontend; no mock or fetch stub was used.
+- Staff/superuser OTP customer login remains intentionally denied. An earlier failed test was caused by using a staff/superuser number; the challenge was consumed and login was rejected by design, not by an OTP defect.
 - Migration consistency check: `makemigrations --check --dry-run` reported no changes at the latest recorded verification.
 - Existing primary database `medisa_db` must be preserved; tests run against the separate test database.
 - Geographic 1404 data was imported and verified; do not rerun the import during routine development.
-- Latest `main` commit: `d52dae0` — `feat: add customer address API`.
-- Frontend directory exists but is not yet initialized as a React/Vite application.
+- Latest `main` commit: `492bedd` — `docs: clarify Task 10 design history versus as-built contract`.
+- Frontend is implemented; product/catalog/search/cart/wishlist/checkout/order backend integration remains pending. The frontend customer-address page and production same-origin deployment are not yet implemented or verified.
+- Frontend/auth implementation and these documentation updates are currently uncommitted in the active worktree.
 - Current project worktree may contain local, untracked user files; do not delete or stage them as part of unrelated tasks.
 
 ## Project Safety Rules

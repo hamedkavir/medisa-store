@@ -4,7 +4,7 @@
 
 MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce project for customers in Iran.
 
-**Current status (2026-12-04):** the backend foundation, phone/OTP session authentication, geographic reference data, public province/city APIs, and customer address APIs are implemented. Phase 1–3 backend work is complete. The React frontend has not yet been initialized; frontend foundation is the next planned phase.
+**Current status (2026-12-05):** Backend Phase 1–3 is implemented. The React/TypeScript/Vite frontend foundation and store page UIs are implemented, and authentication is integrated end-to-end with Django SessionAuthentication and CSRF. A real Django + Vite test verified new-customer OTP registration, session persistence after reload, and logout. Store-domain product/catalog/search/cart/wishlist/checkout/order backend APIs and their frontend data integration remain pending.
 
 ## Architecture
 
@@ -13,7 +13,7 @@ MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce pro
 | Backend | Python 3.14, Django 6.1, Django REST Framework |
 | Database | PostgreSQL 18 |
 | Authentication | Iranian phone number + OTP, Django sessions, CSRF |
-| Frontend | React, TypeScript, Vite — planned, not initialized |
+| Frontend | React, TypeScript, Vite — implemented; shared auth state and Vite development proxy |
 | Localization | Persian (Farsi), RTL |
 | Timezone | Asia/Tehran |
 
@@ -36,6 +36,26 @@ Authentication is session-based. The project does not use JWT or bearer-token au
 - Approved 1404 geographic release imported and verified: 31 provinces and 1,481 cities.
 - Public, read-only province and city APIs.
 - Customer address CRUD, ownership enforcement, validation, default-address management, and PostgreSQL transaction/locking safeguards.
+
+## Frontend and authentication status
+
+- The React + TypeScript + Vite frontend foundation, Persian RTL design system, routing, store layout, and page UIs are implemented.
+- Login and Account share a single `AuthProvider` state. Authentication remains session-based with CSRF; no JWT or bearer token is used.
+- The real integration test on **2026-12-05** used the actual Django backend and actual Vite frontend through the same-origin Vite development proxy. No mock or fetch stub was used.
+- A previously unregistered test number returned `USER_NOT_FOUND` before the test.
+- OTP request returned HTTP 200. The development console provider was used to obtain the code privately. OTP verification returned HTTP 200 and automatically created a normal customer account.
+- The login success screen appeared, and `/account` loaded the account information.
+- A full page reload followed by `GET /api/v1/auth/me/` returned HTTP 200, confirming the session persisted.
+- `GET /api/v1/auth/csrf/` returned HTTP 200. `POST /api/v1/auth/logout/` returned HTTP 200. After reload, `GET /api/v1/auth/me/` returned HTTP 403, confirming session invalidation.
+- An earlier failed test used a staff/superuser number. Current policy intentionally denies OTP customer login to staff, superuser, and inactive accounts. The challenge was consumed but login was rejected. This is expected behavior covered by backend tests, not an OTP defect.
+- No phone numbers, OTP values, cookies, CSRF tokens, or other personal data are recorded here.
+
+Not yet verified or integrated:
+
+- Product/catalog/search/cart/wishlist/checkout/order backend APIs and real data integration.
+- Frontend customer-address management page.
+- Live Kavenegar SMS delivery in production.
+- Production same-origin deployment; the verified test used the Vite development proxy.
 
 ## API overview
 
@@ -71,7 +91,7 @@ medisa-store/
 │   ├── manage.py
 │   ├── manage_isolated_tests.py
 │   └── requirements.txt
-├── frontend/                 # Not initialized yet
+├── frontend/                 # React + TypeScript + Vite application
 ├── docs/
 │   └── TASK10_CUSTOMER_ADDRESSES_DESIGN.md
 ├── PLAN.md

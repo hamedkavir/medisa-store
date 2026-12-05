@@ -1,5 +1,7 @@
 # MEDISA — Current Project Status
 
+> **Historical status note (2026-12-05):** This file records the backend status through Task 9. For current frontend, shared-auth, and real OTP/session integration status, use `README.md`, `PLAN.md`, and `CHANGELOG.md`.
+
 Last updated: 2026-12-03
 
 ## 1. Repository and Environment
