@@ -223,3 +223,200 @@ For each newly approved material decision, record:
 4. Any implementation and verification evidence, only after it exists.
 
 Do not mark a feature implemented, tested, or verified without repository evidence.
+
+
+## Consolidated Decision Register — Recent MEDISA Design Discussions
+
+Last consolidated: 2026-12-06
+
+This section records decisions consolidated from the recent project discussions and the Store Core architecture summary supplied by the user. Unless a subsection explicitly says otherwise, these are **Approved — Design Only**. They do not authorize implementation, migrations, database writes, or changes to existing code. Existing implementation status must be checked separately.
+
+### A. Store Core — approved architecture (design only)
+
+#### Business and catalog structure
+
+- MEDISA is the retailer/store brand, not the manufacturer. The store sells products from multiple brands.
+- Scarves are the core product category. Hats, bags, and accessories are also in scope.
+- The category system must allow future categories to be added through administration without code changes.
+- Categories are hierarchical and support subcategories. Category management (create, edit, manage) is through the React administration interface.
+- Brand association is optional for a product. Each brand has its own storefront page; brands are managed through the React administration interface.
+- Collections are independent of the category hierarchy. Examples include newest products, summer selections, and special offers. Administrators can create and manage collections.
+- Material, color, pattern, and season are primarily product attributes, not categories.
+
+#### Products and variants
+
+- Product holds the common product information: name, description, category, and optional brand.
+- A product can have multiple independently sellable variants.
+- Every sellable variant has its own identifier and SKU, and its own inventory.
+- A product with no meaningful color/size variation still has one variant.
+- Cart and wishlist lines refer to a specific variant, not only to the parent product.
+- Variant selection (such as color, size, and other selected specifications) must be preserved through cart and purchase flows.
+
+#### Dynamic attributes
+
+- Product attributes are configurable through administration; adding an attribute must not require a code change.
+- Attributes can be assigned to one or more categories.
+- Each attribute can independently be configured as displayable and/or filterable.
+- Examples: scarf — material, dimensions/cut, stitching type; hat — material, size, shape; bag — material, dimensions, strap type.
+
+#### Product media
+
+- Each product has its own image gallery, with a designated primary image and secondary images.
+- An image may be associated with a specific variant.
+- Image ordering is configurable.
+- Uploading, ordering, and deleting images are managed through the React administration interface.
+- Version one stores media on the application server. The design should permit migration to cloud/object storage later without redesigning the product domain.
+
+#### Pricing, discounts, and inventory
+
+- Base price is defined at product level.
+- A variant may override the product base price; absent an override, the product price is used.
+- Discounted pricing is managed separately and may have start and end dates.
+- Inventory is tracked per variant.
+- Adding an item to a cart does not change inventory.
+- Inventory is reserved for a limited period when an order is created and enters the payment stage.
+- Inventory is released after failed payment, order cancellation, or reservation expiry.
+- **The exact reservation duration is unresolved.**
+- **The precedence/interaction between a variant-specific price and a product-level discount is unresolved.**
+
+#### Publication and out-of-stock behavior
+
+- Product publication states are Draft, Published, and Archived.
+- Draft products are not shown in the storefront; Published products are shown; Archived products are not shown.
+- Archiving is non-destructive: the product and its historical records are retained.
+- Out-of-stock products remain visible in storefront listings and search, carry an out-of-stock label, and cannot be added to cart.
+- When inventory is replenished, the product becomes purchasable automatically, subject to its publication state.
+- The optional “in-stock only” filter is available to customers and is off by default.
+
+#### Search, filtering, and sorting
+
+- PostgreSQL is the version-one search/filter foundation; a separate search service such as Elasticsearch is not required for the first version.
+- Search covers product name, brand, and category.
+- Filters include category, brand, price, color, material, configured filterable attributes, and optionally in-stock-only.
+- Sorting includes newest, lowest price, and highest price.
+- Persian search quality can be enhanced in a later iteration.
+
+#### Storefront and administration access
+
+- Public storefront browsing does not require login: customers can view products, categories, brands, and use search/filter.
+- A dedicated React administration interface is the primary store-management UI.
+- The administration interface manages products and variants, inventory and prices, images, categories and attributes, brands and collections, publication state, and customer reviews.
+- Django REST Framework provides the administrative APIs.
+- Django Admin may remain available as a technical/support tool; it is not a replacement for the planned React administration interface.
+
+#### Cart and wishlist
+
+- Each cart item and wishlist item references a specific variant.
+- Selected variant options must be retained.
+- The server revalidates current price and stock during purchase; client-displayed values are not authoritative.
+- **Guest versus authenticated cart persistence/merging policy is unresolved.**
+- **Guest wishlist policy and persistence are unresolved.**
+- Other exact cart/wishlist retention and access rules remain to be specified; do not infer them.
+
+#### Orders and immutable snapshots
+
+At order submission, the order must preserve purchase-time data independently of later catalog/customer edits.
+
+- Product snapshot: product name and brand, product image, SKU and variant specifications, quantity, unit price at purchase time, discount, and final amounts.
+- Delivery-address snapshot: recipient name and details, phone number, province, city, full address, and postal code.
+- Later changes to a product, price, image, variant, or customer address must not alter historical orders.
+- **The full order lifecycle, payment and delivery state machine, and exact reservation/checkout boundaries remain to be designed.**
+
+#### Ratings and reviews
+
+- Ratings use a 1–5 star scale.
+- The storefront displays average rating and rating count.
+- Only actual purchasers may submit a review, and the associated order must have reached Delivered. Successful payment alone is insufficient.
+- A customer has one active review per product and may edit that review.
+- Reviews are attached to the parent product, not to a specific variant.
+- Staff approval is required before publication. Staff may reject or hide inappropriate reviews.
+- Published eligible reviews display a “verified purchaser” indicator.
+
+#### Conceptual data model and implementation boundary
+
+The agreed conceptual entities include Category, Brand, Collection/CollectionItem, Product, ProductVariant, ProductImage, Attribute, ProductAttributeValue, Inventory, CartItem, WishlistItem, CustomerOrder, OrderItem, order address snapshot, ProductReview, and Customer. The supplied diagram is conceptual only: Django model definitions, relationship cardinalities, deletion behavior, uniqueness constraints, and exact snapshot schema still require detailed database design.
+
+**Status:** Approved — Design Only. No Store Core Django models or APIs are implied to exist merely by recording this architecture.
+
+### B. Store Core — explicitly unresolved decisions
+
+Do not silently choose defaults or reopen already-approved architecture. The following details remain open:
+
+1. Inventory reservation duration.
+2. Whether one product may belong to multiple categories.
+3. Exact precedence between variant-specific price and product-level discount.
+4. Allowed/valid combinations of variant dimensions such as color and size.
+5. Guest and authenticated cart persistence, access, and merge behavior.
+6. Guest wishlist support and persistence.
+7. Production media storage and delivery details beyond the version-one server-storage decision and future cloud portability.
+8. Complete order/payment/shipping/delivery lifecycle.
+9. Related-product selection and management rules.
+
+### C. Order invoices — approved design (design only)
+
+- Every order must have an invoice that the customer can view and print.
+- The invoice includes order number, customer information, purchased line items and quantities, prices, discounts, shipping cost, tax, and final payable total.
+- The invoice is issued after order creation.
+- The issued invoice record/version is immutable; subsequent changes must not rewrite an already-issued invoice.
+- This is an approved design requirement, not evidence that invoice models, rendering, or APIs have been implemented.
+
+### D. Phase 5 security — additional precise decisions
+
+These controls remain **Approved — Design Only** unless separately implemented and verified.
+
+#### Restrictions on sensitive-data exports and review
+
+- For each active restriction on creating sensitive-data exports, the affected user may have only one pending review request at a time.
+- A new review request may be submitted after the previous request has received a decision.
+- A restriction on creating sensitive-data exports is lifted only after the Technical Administrator confirms that the suspicious-behavior cause has been addressed.
+- Such a restriction must not expire or be removed automatically merely because time has passed.
+
+#### Critical security-alert reporting and escalation
+
+- Alert the Store Manager when there is a monthly increase in restrictions on access to final Critical security-alert reports, or an increase in unauthorized access attempts.
+- These alerts follow the same lifecycle as other security alerts: New, Under Investigation, Reviewed, Requires Corrective Action, and Closed.
+- Every status transition and follow-up must record the responsible person, timestamp, and notes.
+- Existing approved requirements concerning independent review, separation of duties, final-report access/export controls, retention, and corrective action remain in force; they must not be proposed again as if new decisions.
+
+### E. Geographic reference-data/import work — recent discussion constraints and evidence
+
+This subsection records the recent geographic-data discussion separately from the Store Core design. It does not authorize a production import or migration.
+
+- The 1404 source CSV dry-run reported 105,475 rows, 31 provinces, and 1,481 independent cities.
+- The reported source SHA-256 is `e91f31a9f0882e4e212efe138d2bd0c2518c1d63b51abd27399bf344e5db6269`.
+- The dry-run was read-only and wrote no records.
+- Duplicate city names can represent distinct source records; they must not be merged or deleted merely because their names match.
+- If `source_id` and `source_code` resolve to different internal records, the comparison must report the explicit reason `source_id_and_source_code_point_to_different_internal_records`, include both internal IDs, and require human review. Do not silently select, merge, or delete either record.
+- The user authorized only exact `YYYY-MM-DD` date validation and database-protection tests in the referenced limited change; Import logic and models were not to be changed under that authorization.
+- The focused Import-command test run reported 12 passing tests. Subsequent recorded full-suite counts varied during the work (including 266 and 272); use the latest verified test output rather than treating an intermediate count as current.
+- The primary database `medisa_db` must be preserved. No production geographic import or migration is authorized by these discussions.
+- The three environment variables `MEDISA_OTP_HMAC_KEY`, `MEDISA_OTP_HMAC_KEY_ID`, and `MEDISA_IP_HMAC_KEY` were reported absent at the time. Do not create temporary/fake keys, expose or modify the real `.env`, or run a production comparison that depends on those keys without a separately approved safe configuration.
+- A separate `geographic_readonly_settings.py` approach was proposed in discussion but was not recorded as user-approved; do not treat that proposal as an approved implementation decision.
+
+**Important reconciliation note:** The existing Phase 3 checklist above describes geographic data as imported and verified, while the recent discussion evidence summarized here describes a read-only dry-run and explicitly says no production import had occurred at that point. Before relying on either statement for an operational action, reconcile it against current repository/database evidence. Do not rerun imports or migrations as part of this documentation update.
+
+### F. Implementation sequence — Store Core
+
+The agreed high-level sequence is:
+
+1. Finalize catalog models: Category, Brand, Product, and Variant.
+2. Design dynamic attributes.
+3. Design product images and media storage.
+4. Design pricing, discounts, and inventory.
+5. Design Collections, search, and filtering.
+6. Implement public catalog APIs.
+7. Implement administration APIs and the React store-management interface.
+8. Design and implement cart and wishlist.
+9. Design and implement orders, inventory reservation, and immutable snapshots.
+10. Implement ratings and reviews.
+11. Connect the existing React storefront pages to real APIs and perform end-to-end integration tests.
+
+The existing account, OTP, address, and geographic foundations are not to be rewritten as part of Store Core. Store Core is the next domain expansion, not a rewrite of completed foundations.
+
+### G. Anti-duplication and evidence rule for these decisions
+
+- Treat the Store Core, invoice, and Phase 5 security decisions above as already approved at the design level. Do not ask the user to decide them again.
+- Ask only about items explicitly listed as unresolved, and only when they become necessary for the next design/implementation step.
+- Before implementation, inspect existing models, APIs, migrations, tests, and frontend pages. Identify what already exists and what is still only a design.
+- Never infer implementation authorization from design approval.
+- Record later clarifications as amendments and mark superseded decisions explicitly; do not erase decision history.
