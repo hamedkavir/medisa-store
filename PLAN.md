@@ -251,7 +251,10 @@ This section records decisions consolidated from the recent project discussions 
 
 #### Products and variants
 
-- Product holds the common product information: name, description, category, and optional brand.
+- Product holds common product information: name, description, and optional brand.
+- A product must belong to at least one category and may belong to multiple categories through the explicit ProductCategory relationship.
+- Category hierarchy is independent of product assignment; ancestor categories are not automatically assigned to products.
+- Collections are independent of categories and use the explicit ProductCollection relationship.
 - A product can have multiple independently sellable variants.
 - Every sellable variant has its own identifier and SKU, and its own inventory.
 - A product with no meaningful color/size variation still has one variant.
@@ -267,11 +270,15 @@ This section records decisions consolidated from the recent project discussions 
 
 #### Product media
 
-- Each product has its own image gallery, with a designated primary image and secondary images.
-- An image may be associated with a specific variant.
-- Image ordering is configurable.
-- Uploading, ordering, and deleting images are managed through the React administration interface.
+- ProductMedia stores product-level images.
+- VariantMedia stores images associated with a specific product variant.
+- Both media types support image ordering and primary-image designation.
+- At most one primary image is allowed across all ProductMedia and VariantMedia records belonging to a product.
+- PostgreSQL enforces this cross-table rule through the ProductPrimaryMedia registry and synchronization triggers.
+- If a product has no designated primary image, the storefront may use the first image by position as a display fallback without modifying database state.
+- Image uploading, ordering, and deletion are managed through the administration interface.
 - Version one stores media on the application server. The design should permit migration to cloud/object storage later without redesigning the product domain.
+- Version-one media uploads are image-only; video uploads are outside the approved Phase 5.1 scope.
 
 #### Pricing, discounts, and inventory
 
@@ -342,11 +349,17 @@ At order submission, the order must preserve purchase-time data independently of
 - Staff approval is required before publication. Staff may reject or hide inappropriate reviews.
 - Published eligible reviews display a “verified purchaser” indicator.
 
-#### Conceptual data model and implementation boundary
+#### Data model and implementation boundary
 
-The agreed conceptual entities include Category, Brand, Collection/CollectionItem, Product, ProductVariant, ProductImage, Attribute, ProductAttributeValue, Inventory, CartItem, WishlistItem, CustomerOrder, OrderItem, order address snapshot, ProductReview, and Customer. The supplied diagram is conceptual only: Django model definitions, relationship cardinalities, deletion behavior, uniqueness constraints, and exact snapshot schema still require detailed database design.
+The detailed Store Core data model has been approved for implementation in the Phase 5.1 catalog foundation package.
 
-**Status:** Approved — Design Only. No Store Core Django models or APIs are implied to exist merely by recording this architecture.
+The catalog implementation includes Brand, Category, Collection, Product, ProductVariant, ProductCategory, ProductCollection, Attribute, AttributeOption, ProductAttributeValue, VariantAttributeValue, ProductMedia, VariantMedia, and ProductPrimaryMedia.
+
+The implementation uses UUID identifiers for catalog entities, integer toman monetary values, image-only media uploads, and PostgreSQL constraints and triggers for critical integrity rules.
+
+Every product must have at least one sellable variant and at least one category. Product-level and variant-level media are stored separately. A product can have multiple categories, and at most one primary image across its product-level and variant-level media.
+
+**Implementation status:** Phase 5.1 code has been implemented and is under final review. The catalog migration chain (0001–0004) remains unapplied to the primary `medisa_db` database. Implementation and test results do not authorize production migration execution.
 
 ### B. Store Core — explicitly unresolved decisions
 
@@ -426,7 +439,7 @@ These decisions were explicitly marked approved/confirmed in the supplied Word d
 
 #### Product categories, variants, price, and stock clarifications
 
-- Each product has exactly one directly assigned category. Ancestor categories are derived from the hierarchical category tree; Collections remain independent and may combine products from different categories.
+- Each product must have at least one directly assigned category and may belong to multiple categories. Ancestor categories are derived from the hierarchical category tree; Collections remain independent and may combine products from different categories.
 - Only administrator-defined sellable variant combinations exist. The system must not assume all possible color/size combinations are valid or create them automatically.
 - Product-level discount is the default for all variants; variant-level discount can be configured where required. The exact precedence for overlapping product and variant pricing/discount rules remains open.
 - Discount calculations and validity checks occur on the backend. A discount cannot produce a negative price or exceed the applicable base price.
@@ -629,7 +642,7 @@ Brand decisions: tagline «استایل تو، امضای تو»; women’s audi
 
 ### Phase 5 — Store Core
 
-**Status: Approved — Design Only; implementation not authorized by design approval.**
+**Status: In Progress — Phase 5.1 catalog foundation implemented and under final review. Subsequent packages require separate approval.**
 
 The approved design is detailed in “Consolidated Decision Register — Recent MEDISA Design Discussions”, sections A, B and F. It includes:
 - Multi-brand retail model; scarves as the core category, with hats, bags and accessories.
@@ -646,6 +659,22 @@ The approved design is detailed in “Consolidated Decision Register — Recent 
 - Customer-viewable, printable and immutable issued order invoices.
 
 The Store Core sequence is recorded in section F. Existing account, OTP, address and geographic foundations are not to be rewritten as part of this phase.
+
+#### Phase 5.1 — Catalog foundation
+
+**Status: Implemented — Final review in progress.**
+
+Implemented scope includes catalog models, multi-category product relationships, collections, dynamic attributes, product and variant media separation, global primary-media integrity, admin integration, and database migration definitions.
+
+Verification reported:
+- 323 backend tests passed.
+- Catalog-specific tests passed.
+- Migration forward and reverse SQL inspected.
+- Django system check and migration consistency check passed.
+
+**Database status:** Catalog migrations 0001–0004 have not been applied to the primary `medisa_db` database.
+
+**Remaining:** Final migration and code review, documentation reconciliation, and explicit approval before any production database migration.
 
 **Open / not approved:** exact precedence where variant-specific price and multiple discount rules overlap; detailed variant-combination validation/administration behavior; production media delivery details; related-product selection rules; exceptional transition guards across order/payment/fulfillment state machines. Guest cart and wishlist policies, product-to-category cardinality, and method-specific reservation windows have been decided in the Word record and are no longer open. See sections A, B and H.
 

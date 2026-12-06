@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
 from catalog.models import (
     Attribute,
@@ -7,12 +8,14 @@ from catalog.models import (
     Category,
     CategoryAttribute,
     Collection,
-    CollectionItem,
     Product,
     ProductAttributeValue,
+    ProductCategory,
+    ProductCollection,
     ProductMedia,
     ProductVariant,
     VariantAttributeValue,
+    VariantMedia,
 )
 
 
@@ -81,19 +84,40 @@ class ProductAttributeValueInline(admin.TabularInline):
     extra = 0
 
 
-class CollectionItemInline(admin.TabularInline):
-    model = CollectionItem
+class ProductCategoryInline(admin.TabularInline):
+    model = ProductCategory
+    fk_name = "product"
+    extra = 0
+    min_num = 1
+    validate_min = True
+
+
+class ProductCollectionInline(admin.TabularInline):
+    model = ProductCollection
+    fk_name = "collection"
+    extra = 0
+
+
+class VariantMediaInline(admin.TabularInline):
+    model = VariantMedia
     extra = 0
 
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ("name", "category", "brand", "base_price_toman", "is_active", "is_published")
+    list_display = ("name", "categories_display", "brand", "base_price_toman", "is_active", "is_published")
     list_editable = ("is_active", "is_published")
-    list_filter = ("category", "brand", "is_active", "is_published")
-    search_fields = ("name", "slug", "variants__sku")
+    list_filter = ("categories", "brand", "is_active", "is_published")
+    search_fields = ("name", "slug", "variants__sku", "categories__name")
     prepopulated_fields = {"slug": ("name",)}
-    inlines = (ProductVariantInline, ProductMediaInline, ProductAttributeValueInline)
+    inlines = (ProductVariantInline, ProductCategoryInline, ProductMediaInline, ProductAttributeValueInline)
+
+    @admin.display(description=_("دسته‌بندی‌ها"))
+    def categories_display(self, obj):
+        return "، ".join(obj.categories.values_list("name", flat=True))
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).prefetch_related("categories")
 
     def has_delete_permission(self, request, obj=None):
         return False
@@ -109,7 +133,7 @@ class ProductVariantAdmin(admin.ModelAdmin):
     list_display = ("sku", "product", "price_override_toman", "is_active")
     list_filter = ("is_active",)
     search_fields = ("sku", "product__name")
-    inlines = (VariantAttributeValueInline,)
+    inlines = (VariantAttributeValueInline, VariantMediaInline)
     list_editable = ("is_active",)
 
     def has_delete_permission(self, request, obj=None):
@@ -122,4 +146,4 @@ class CollectionAdmin(admin.ModelAdmin):
     list_filter = ("is_active",)
     search_fields = ("name", "slug")
     prepopulated_fields = {"slug": ("name",)}
-    inlines = (CollectionItemInline,)
+    inlines = (ProductCollectionInline,)
