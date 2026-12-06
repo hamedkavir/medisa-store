@@ -152,3 +152,74 @@ Brand direction:
 9. Keep source datasets and import provenance versioned; do not fetch geographic source data at runtime.
 10. Do not mark an API or workflow complete until implementation and tests verify it.
 11. Preserve user-created untracked files; do not clean the working tree indiscriminately.
+
+
+## Decision Register and Anti-Duplication Rules
+
+### Source of truth
+
+- This file is the project-level source of truth for approved MEDISA plans, constraints, and decisions.
+- Before proposing a new decision, review this plan and relevant prior decisions. Check the current implementation and tests whenever the topic concerns an existing feature.
+- Do not ask the user to approve a decision that is already recorded.
+- If a proposal overlaps with an existing decision, identify the overlap instead of presenting it as new.
+- If the approved design, this plan, and the implementation appear inconsistent, report the discrepancy and request clarification before proposing code changes.
+
+### Decision status
+
+Every significant decision must be clearly classified as one of:
+
+- **Approved — Design Only:** the approach is approved, but implementation is not authorized.
+- **Approved — Implementation Authorized:** the user explicitly authorized implementation.
+- **Implemented — Not Yet Verified:** code exists, but required verification is incomplete.
+- **Implemented — Tested and Verified:** implementation and relevant tests have been verified.
+- **Superseded:** replaced by a later, explicitly approved decision.
+
+Design approval must never be interpreted as permission to modify code, migrations, configuration, or data.
+
+### OTP — approved design and existing implementation
+
+The following are part of the approved Task 9 contract and are already recorded as implemented in the Task 9 checklist above. Do not reopen them as new questions:
+
+- Six-digit OTP codes.
+- Code validity is 120 seconds, measured from code generation.
+- Resend cooldown is 60 seconds.
+- Maximum five incorrect attempts per challenge; the challenge becomes invalid after the fifth incorrect attempt.
+- Each code can be used only once.
+- Only one active challenge exists per phone number; issuing a new code invalidates the previous challenge.
+- Successful verification consumes the challenge.
+- New customer accounts are created only after successful OTP verification, with minimal customer information and customer-level privileges.
+- Existing eligible customers can authenticate through the OTP flow; staff, superusers, and inactive users cannot use customer OTP login.
+- Successful verification establishes a Django session. Session cookies and CSRF protection remain in use; JWT/bearer-token authentication is not part of this architecture.
+- Responses for registered and unregistered phone numbers must not disclose account existence. Their response message and structure must be the same, and response timing should be sufficiently similar to reduce account enumeration.
+- Phone and IP rolling-window quotas are enforced together for OTP requests and the verification flow, according to their separately defined scopes.
+
+### Additional verification-abuse control — approved design, implementation status to verify
+
+A later design discussion approved an additional failed-verification limit:
+
+- Maximum 10 incorrect OTP verification attempts per phone number in a rolling one-hour window.
+- Once the limit is reached, OTP verification for that phone is temporarily blocked.
+- Verification becomes available again when the number of failed attempts remaining in the rolling one-hour window falls below the limit.
+- This restriction applies only to OTP verification. It must not disable the customer account or ordinary access to the store.
+- The failed-attempt history must not be reset merely by issuing a new OTP code.
+
+**Status:** Approved — Design Only, unless and until the implementation is inspected and verified. Do not claim this additional per-phone failed-attempt limit is implemented merely because it was approved.
+
+Do not confuse request quotas with failed-code-attempt limits. In particular, an IP request quota is not automatically an OTP verification-failure quota. Preserve the distinct scopes and windows of all existing phone and IP throttles. If their exact numeric values are needed, inspect the current throttling implementation and its tests rather than inferring or copying values from a different quota.
+
+### Phase 5 security decision history
+
+The security design decisions approved during Phase 5 discussions remain design decisions unless implementation was separately authorized and verified. They include sensitive customer-data access and export controls; audit logging and retention; temporary access restrictions and independent reviews; monthly security reporting and escalation; and the lifecycle, oversight, access, export, retention, and corrective-action requirements for Critical security-alert reports.
+
+Do not re-propose individual controls from these approved areas as new decisions. Consult the detailed approved decision history before extending or changing any of them. Where the full detail is not present in this plan, add it to a dedicated linked decision register rather than relying on conversational recollection.
+
+### Recording future decisions
+
+For each newly approved material decision, record:
+
+1. The exact decision and its scope.
+2. Its status (design approval versus implementation authorization).
+3. Related existing decisions and any superseded rule.
+4. Any implementation and verification evidence, only after it exists.
+
+Do not mark a feature implemented, tested, or verified without repository evidence.
