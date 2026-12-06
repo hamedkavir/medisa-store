@@ -1,6 +1,6 @@
 # MEDISA — Project Plan
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## Project Overview
 
@@ -420,3 +420,147 @@ The existing account, OTP, address, and geographic foundations are not to be rew
 - Before implementation, inspect existing models, APIs, migrations, tests, and frontend pages. Identify what already exists and what is still only a design.
 - Never infer implementation authorization from design approval.
 - Record later clarifications as amendments and mark superseded decisions explicitly; do not erase decision history.
+
+
+## Master Phase Roadmap and Approval Status
+
+Last reviewed: 2026-12-06
+
+This is the authoritative phase-level status summary. A phase appearing in a roadmap does not by itself mean that its full scope or implementation has been approved.
+
+### Status vocabulary
+
+- **Completed — Implemented and Verified:** implementation and relevant verification evidence are recorded.
+- **Approved — Design Only:** the user approved the design direction; implementation is not authorized by that approval.
+- **Approved — Implementation Authorized:** the user explicitly authorized implementation of the stated scope.
+- **Planned — Not Yet Approved:** a proposed future phase or feature; neither its full design nor implementation is approved.
+- **Open Decision — Not Approved:** a detail has deliberately been left undecided. Do not choose a default without approval.
+- **Requires Evidence Reconciliation:** existing notes conflict or current repository/database state must be inspected before making an operational claim.
+
+### Phase 1 — Backend Foundation
+
+**Status: Completed — Implemented and Verified (per recorded project history).**
+
+Scope: Django and PostgreSQL foundation; custom phone-number User model; Iranian phone normalization and E.164 storage; environment validation and private environment file; pinned dependencies and documentation; secure phone-based Django Admin; DRF foundation, session authentication, permissions, JSON-only API, pagination/throttling, versioned routes and public health endpoint; Persian localization and Asia/Tehran timezone.
+
+Tasks 1–7 are recorded as completed. Do not reopen or repeat them without evidence of a defect or an explicitly scoped change.
+
+### Phase 2 — Authentication and Customer Accounts
+
+**Status: Completed — Implemented and Verified (per recorded project history).**
+
+Scope: Accounts API (CSRF bootstrap, current-user/profile, logout); OTP request and verification; challenge persistence and HMAC protection; SMS provider abstraction, development console provider and Kavenegar integration; customer creation only after successful OTP verification; minimal customer profile and customer-level access; Django session cookies and CSRF; no JWT/bearer tokens; staff, superusers and inactive users excluded from customer OTP login; anti-enumeration behavior for registered/unregistered numbers.
+
+Existing OTP parameters and the distinction between request quotas and failed-code attempts are recorded in the OTP decision register. The additional limit of 10 incorrect verifications per phone in a rolling hour is **Approved — Design Only**; inspect implementation and tests before claiming it is implemented.
+
+Do not ask again about already-approved OTP parameters or change the authentication architecture without separately authorized scope.
+
+### Phase 3 — Geographic Reference Data and Customer Addresses
+
+**Status: Implemented in code/tests, with guarded migration and data-state items requiring separate review.**
+
+Scope: Province/City reference models and versioned source provenance; provinces (source DivisionType 1) and independent cities (type 5), excluding urban areas (type 7); source identifiers retained as strings and MEDISA primary keys independent; legitimate duplicate city names preserved; read-only dry-run, validation and atomic/idempotent import design; public province/city APIs; customer address CRUD and set-default APIs; ownership and permission checks; normalization; province/city consistency; concurrency safeguards; province derived through City.
+
+**Guarded / not authorized:** applying addresses.0002_replace_address_line_with_district_and_street to the primary database requires separate data review and explicit approval. Any production migration or repeat geographic import also requires explicit approval. Do not rerun imports during routine development.
+
+**Requires Evidence Reconciliation:** the earlier Phase 3 checklist says the 1404 dataset was imported and verified (31 provinces / 1,481 cities), while a later discussion records a read-only dry-run with no writes. Reconcile this against repository and database evidence before making an operational claim. Neither statement authorizes an import. Preserve medisa_db.
+
+### Phase 4 — Frontend Foundation
+
+**Status: Completed — Frontend foundation and authentication integration verified; some page-level work remains.**
+
+Scope: React + TypeScript + Vite; MEDISA design tokens and responsive foundation; Persian RTL and typography; routing and shared layouts; login/OTP screens; shared authentication state; same-origin Django session/CSRF integration; Vite development proxy; real frontend/backend OTP registration, session persistence after reload and logout test.
+
+Brand decisions: tagline «استایل تو، امضای تو»; women’s audience; palette #272727, #F4EFE8, #D6A6A6, #A9B7A1, #FFFFFF; Persian/RTL; modern, scalable catalog and cost-conscious implementation.
+
+**Remaining/unverified:** customer address page and production same-origin deployment are not recorded as complete. Existing Home, Catalog, Search, Product, Cart, Wishlist, Checkout and Account page UIs do not mean their real commerce APIs exist or are integrated.
+
+### Phase 5 — Store Core
+
+**Status: Approved — Design Only; implementation not authorized by design approval.**
+
+The approved design is detailed in “Consolidated Decision Register — Recent MEDISA Design Discussions”, sections A, B and F. It includes:
+- Multi-brand retail model; scarves as the core category, with hats, bags and accessories.
+- Hierarchical, dynamically managed categories; optional brands; independent collections.
+- Products and independently sellable variants with SKU and per-variant inventory.
+- Configurable category-linked attributes with display/filter flags.
+- Product galleries, primary/secondary images, optional variant association and ordering.
+- Product/variant pricing, timed discounts, stock, publication states and out-of-stock behavior.
+- PostgreSQL-based first-version search, filtering and sorting.
+- Public storefront and React administration interface backed by DRF.
+- Variant-based cart and wishlist.
+- Immutable product and delivery-address snapshots in orders.
+- Moderated verified-purchaser reviews with 1–5 ratings.
+- Customer-viewable, printable and immutable issued order invoices.
+
+The Store Core sequence is recorded in section F. Existing account, OTP, address and geographic foundations are not to be rewritten as part of this phase.
+
+**Open / not approved:** inventory reservation duration; product-to-category cardinality; variant-price/discount precedence; valid variant combinations; guest/authenticated cart persistence and merge policy; guest wishlist policy; production media delivery details; complete order/payment/shipping/delivery state machine; related-product selection rules. See section B.
+
+### Phase 6 — Commerce and Operations
+
+**Status: Planned — Not Yet Approved.**
+
+These are roadmap candidates, not approved scope or implementation authorization:
+- Payment gateway integration.
+- Shipping, fulfillment and delivery workflows.
+- Discounts, coupons and promotional-code operations beyond the approved Store Core pricing concepts.
+- Broader content management and operational administration.
+- Production deployment, monitoring, backups and operational hardening.
+
+Provider choices, business rules, integrations, sequence, acceptance criteria and release boundaries are not approved in the available decision history. Do not select providers or implement these items without separate design review and explicit authorization.
+
+### Phase 7 — Post-launch Improvements and Scale
+
+**Status: Proposed — Not Yet Approved; placeholder only, not a committed phase.**
+
+Potential future topics mentioned as extensibility directions, not approved deliverables:
+- Advanced Persian-language search relevance.
+- Migration from server-local media storage to cloud/object storage.
+- Additional catalog discovery and recommendation capabilities, including related-product rules.
+- Further performance/scaling improvements if measured needs justify them.
+
+No commitment, scope, architecture, budget, provider or implementation approval is recorded. Each item requires its own proposal and approval.
+
+### Cross-cutting Security, Privacy and Governance
+
+**Status: Approved — Design Only for recorded controls; implementation status is not established by these discussions.**
+
+This is a cross-cutting workstream, not a newly numbered implementation phase. Its approved design is recorded in the Phase 5 security decision history and section D above, including:
+- Sensitive customer-data access/export controls, least privilege, masking, audit history and retention.
+- Detection of suspicious export/access behavior and temporary restrictions.
+- One pending review request per affected user for an active sensitive-export restriction.
+- Lifting an export restriction only after the Technical Administrator confirms the suspicious cause is addressed; no automatic time-based expiry.
+- Independent review, separation of duties, escalation and corrective-action tracking.
+- Monthly alerts to the Store Manager for increases in restrictions on access to final Critical security-alert reports or unauthorized access attempts.
+- Alert lifecycle: New, Under Investigation, Reviewed, Requires Corrective Action, Closed.
+- Every status transition and follow-up records responsible person, timestamp and notes.
+- Previously approved safeguards for final Critical report access, export and retention.
+
+Do not re-propose these controls as new decisions. Do not claim they are implemented until repository evidence and tests establish that status. Exact rollout sequencing, affected applications and implementation milestones remain unapproved unless separately recorded.
+
+### Items Not Approved / Open Across the Roadmap
+
+Unless a later explicit decision is recorded, treat the following as **Not Approved / Open**, not as defaults:
+- All unresolved Store Core items listed in section B.
+- Exact payment, shipping, delivery, refund, cancellation and order-state workflows.
+- Payment gateway, shipping, cloud storage, analytics, monitoring or other third-party provider choices not already implemented and verified.
+- Production rollout dates, hosting topology, infrastructure sizing and deployment provider.
+- Additional post-launch features and any new phase beyond the roadmap candidates above.
+- Any implementation, migration, production import, production data change or security-policy enforcement that has only received design approval.
+
+### Phase Transition and Approval Gates
+
+Before moving a planned phase into implementation:
+1. Review this plan and relevant decision history to avoid duplicate questions.
+2. Inspect current code, migrations, tests, frontend pages and operational evidence.
+3. Separate approved decisions from open and unapproved items.
+4. Present only unresolved decisions necessary for the next bounded work package.
+5. Obtain explicit implementation authorization for the exact scope.
+6. Review proposed code and migration changes before applying them.
+7. Run tests only through the isolated test workflow against test_medisa_db.
+8. Verify behavior and update phase status with commit/test evidence.
+9. Obtain explicit permission before production migrations, geographic imports or any action affecting medisa_db.
+10. Obtain explicit instruction before committing or pushing changes.
+
+A roadmap item must never be marked approved merely because it appears in a suggested sequence. Unapproved proposals must remain visibly labeled **Planned — Not Yet Approved** or **Open Decision — Not Approved**.
