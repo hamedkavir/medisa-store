@@ -193,19 +193,25 @@ The following are part of the approved Task 9 contract and are already recorded 
 - Responses for registered and unregistered phone numbers must not disclose account existence. Their response message and structure must be the same, and response timing should be sufficiently similar to reduce account enumeration.
 - Phone and IP rolling-window quotas are enforced together for OTP requests and the verification flow, according to their separately defined scopes.
 
-### Additional verification-abuse control — approved design, implementation status to verify
+### OTP rate limits and failed-attempt controls — reconciled against the user's consolidated Word record
 
-A later design discussion approved an additional failed-verification limit:
+The final OTP reconciliation in the supplied Word document explicitly rejects a proposed limit of 10 failed verifications per phone per rolling hour. It is **not an approved rule** and must not be described as approved or implemented.
 
-- Maximum 10 incorrect OTP verification attempts per phone number in a rolling one-hour window.
-- Once the limit is reached, OTP verification for that phone is temporarily blocked.
-- Verification becomes available again when the number of failed attempts remaining in the rolling one-hour window falls below the limit.
-- This restriction applies only to OTP verification. It must not disable the customer account or ordinary access to the store.
-- The failed-attempt history must not be reset merely by issuing a new OTP code.
+Approved rate limits recorded in the Word document:
 
-**Status:** Approved — Design Only, unless and until the implementation is inspected and verified. Do not claim this additional per-phone failed-attempt limit is implemented merely because it was approved.
+| Scope | Rolling hour | Rolling 24 hours |
+|---|---:|---:|
+| OTP requests per phone number | 5 | 10 |
+| OTP requests per IP address | 20 | 50 |
+| OTP verification requests per IP address | 30 | 100 |
 
-Do not confuse request quotas with failed-code-attempt limits. In particular, an IP request quota is not automatically an OTP verification-failure quota. Preserve the distinct scopes and windows of all existing phone and IP throttles. If their exact numeric values are needed, inspect the current throttling implementation and its tests rather than inferring or copying values from a different quota.
+- The phone request quota, IP request quota, and IP verification quota are separate scopes and must not be conflated.
+- Resend cooldown remains 60 seconds per phone number.
+- Each OTP challenge allows at most five incorrect attempts; the fifth incorrect attempt invalidates that code. Issuing a new code does not erase the separate relevant request quotas.
+- The Word record does not approve a separate rolling failed-verification quota per phone number. Do not add one without a new explicit decision.
+- The Word record explicitly corrects a mistaken proposal that treated 20 IP attempts/hour as a verification-failure quota: it is the OTP-request quota. The verification IP quota is 30/hour and 100/day.
+
+**Status:** These are recorded as approved design values and are reported in the Word record as already implemented. Preserve the existing implementation unless a code/test inspection identifies a discrepancy; do not infer implementation from this documentation alone.
 
 ### Phase 5 security decision history
 
@@ -274,10 +280,14 @@ This section records decisions consolidated from the recent project discussions 
 - Discounted pricing is managed separately and may have start and end dates.
 - Inventory is tracked per variant.
 - Adding an item to a cart does not change inventory.
-- Inventory is reserved for a limited period when an order is created and enters the payment stage.
-- Inventory is released after failed payment, order cancellation, or reservation expiry.
-- **The exact reservation duration is unresolved.**
-- **The precedence/interaction between a variant-specific price and a product-level discount is unresolved.**
+- Inventory is reserved when an order is created and enters the relevant payment/confirmation flow; adding an item to the cart does not reserve or deduct stock.
+- Reservation defaults depend on payment method: online gateway 15 minutes, card-to-card transfer 2 hours, and cash on delivery (COD) 30 minutes. The Store Manager may configure each method independently.
+- Changing a configured duration does not alter existing active reservations; each reservation retains its original expiry.
+- On expiry, cancellation, or unsuccessful payment, the order is canceled as applicable and the reservation is safely released. After successful payment or the defined COD confirmation milestone, the reservation no longer expires.
+- Stock must never become negative. Reservation is atomic/concurrency-safe; only one customer can reserve the last available unit. Reservation release is idempotent.
+- Track physical, reserved, and available stock per variant/warehouse. Every stock change (including automated reservation/release) records quantity, reason, timestamp, and actor (staff member or System).
+- Product-level discounts apply by default to all variants; variant-specific discounts may also be configured. The precise precedence when a variant has its own price and both product-level and variant-level discounts apply remains an explicit open detail.
+- Discount validity may have start/end dates; backend calculations are authoritative, and a discount must not produce a negative price or exceed the applicable base price.
 
 #### Publication and out-of-stock behavior
 
@@ -306,12 +316,12 @@ This section records decisions consolidated from the recent project discussions 
 
 #### Cart and wishlist
 
-- Each cart item and wishlist item references a specific variant.
-- Selected variant options must be retained.
-- The server revalidates current price and stock during purchase; client-displayed values are not authoritative.
-- **Guest versus authenticated cart persistence/merging policy is unresolved.**
-- **Guest wishlist policy and persistence are unresolved.**
-- Other exact cart/wishlist retention and access rules remain to be specified; do not infer them.
+- Each cart item references a specific sellable variant; selected color, size, and other variant options are retained.
+- Wishlist entries reference the parent product, not a specific variant. The customer chooses the desired variant when moving the product into the cart.
+- Guest cart and wishlist data are stored server-side under secure random guest identifiers, not trusted as authoritative browser-side price/stock data.
+- After login or registration, the guest cart and wishlist are merged into the authenticated customer's records.
+- A product may appear only once in a given customer's or guest's wishlist.
+- The server revalidates current price and stock during checkout; client-displayed values are not authoritative.
 
 #### Orders and immutable snapshots
 
@@ -343,14 +353,11 @@ The agreed conceptual entities include Category, Brand, Collection/CollectionIte
 Do not silently choose defaults or reopen already-approved architecture. The following details remain open:
 
 1. Inventory reservation duration.
-2. Whether one product may belong to multiple categories.
-3. Exact precedence between variant-specific price and product-level discount.
-4. Allowed/valid combinations of variant dimensions such as color and size.
-5. Guest and authenticated cart persistence, access, and merge behavior.
-6. Guest wishlist support and persistence.
-7. Production media storage and delivery details beyond the version-one server-storage decision and future cloud portability.
-8. Complete order/payment/shipping/delivery lifecycle.
-9. Related-product selection and management rules.
+2. Exact precedence between a variant-specific price and product-level/variant-level discounts when more than one discount could apply.
+3. Detailed validation and administration UX for allowed variant combinations (only administrator-defined combinations are sellable; the system must not auto-create every possible combination).
+4. Production media storage and delivery details beyond version-one server storage and future cloud portability.
+5. Related-product selection and management rules.
+6. Detailed technical transition guards and exceptional cases across the order/payment/fulfillment state machines.
 
 ### C. Order invoices — approved design (design only)
 
@@ -412,6 +419,151 @@ The agreed high-level sequence is:
 11. Connect the existing React storefront pages to real APIs and perform end-to-end integration tests.
 
 The existing account, OTP, address, and geographic foundations are not to be rewritten as part of Store Core. Store Core is the next domain expansion, not a rewrite of completed foundations.
+
+### H. Commerce, fulfillment, warehouse, procurement, and accounting decisions from the consolidated Word record
+
+These decisions were explicitly marked approved/confirmed in the supplied Word document. They are **Approved — Design Only** unless a specific implementation is separately verified. They do not authorize code, database changes, or production operations.
+
+#### Product categories, variants, price, and stock clarifications
+
+- Each product has exactly one directly assigned category. Ancestor categories are derived from the hierarchical category tree; Collections remain independent and may combine products from different categories.
+- Only administrator-defined sellable variant combinations exist. The system must not assume all possible color/size combinations are valid or create them automatically.
+- Product-level discount is the default for all variants; variant-level discount can be configured where required. The exact precedence for overlapping product and variant pricing/discount rules remains open.
+- Discount calculations and validity checks occur on the backend. A discount cannot produce a negative price or exceed the applicable base price.
+- Store prices in the canonical monetary unit selected for the database; Rial/Toman conversion is presentation-only and must not mutate stored amounts.
+- Stock is managed per variant and warehouse with physical, reserved, and available quantities. Every manual and automated stock movement is auditable, including actor, quantity, reason, and timestamp.
+- Reservation is atomic and concurrency-safe; stock cannot become negative, and repeated release must not release the same reservation twice.
+
+#### Payment methods and reservation windows
+
+- Version-one payment methods include online bank gateway, card-to-card transfer with manual review, and Cash on Delivery (COD). The architecture should permit additional methods later without rewriting core order logic.
+- Online gateway payment is confirmed only after server-side validation and a valid gateway inquiry. Record transaction identifier, amount, gateway, and verification result. Repeated callbacks/returns must be idempotent and must not create duplicate payments or process an order twice.
+- Card-to-card: the customer can upload a receipt image and provide the last four digits of the source card, transfer amount, and transfer time. Do not collect or store full bank-card details. The order remains awaiting payment approval until an authorized operator reviews it. The operator can approve or reject with a reason; the customer may submit a replacement receipt. The stock reservation remains subject to its configured expiry even if a receipt was submitted.
+- COD can be enabled/disabled by the Store Manager and limited to selected cities/regions. The Store Manager can configure a maximum COD order amount and disable that cap. COD payment remains pending until delivery and receipt of money are confirmed.
+- For COD, an authorized delivery agent or order operator records the amount received, time, order, and recorder. An incomplete amount must not mark the order fully paid. Only an authorized manager may correct/cancel a receipt record; the original record remains in the audit history.
+- Default reservation windows: online gateway 15 minutes; card-to-card 2 hours; COD 30 minutes. The Store Manager may configure each independently. Existing reservations retain their original expiry after settings change. After successful payment or the defined COD confirmation milestone, the reservation no longer expires.
+- Payment state is independent of order/fulfillment state. Preserve the transaction and payment history; never overwrite an earlier payment or refund record.
+
+#### Order cancellation, failed delivery, returns, exchanges, and refunds
+
+- A customer may directly cancel before preparation begins. Once preparation has started, the customer submits a cancellation request for operator/manager review rather than canceling directly.
+- An approved cancellation releases the applicable reserved stock; if money has been received, the refund workflow is initiated. Record reason, time, and approving person.
+- Delivery attempts and their outcomes are recorded by an operator; the permitted number of attempts is configurable. After the allowed attempts fail, the order returns to a warehouse. Stock becomes sellable only after physical return and inspection/confirmation. Any prepaid amount is handled under the refund policy.
+- Customers may request a return within a manager-configurable period measured from delivery, providing a reason and supporting images. Staff review and record approval/rejection with a reason. Stock is restored only after the item is physically received and its condition is checked. Refunds follow the refund policy, and order, return, stock, and payment histories remain linked.
+- Return conditions may later be configurable by product group; this is an extensibility requirement, not a separate approved version-one rule unless explicitly scoped.
+- Exchange is a version-one capability and is managed separately from return/refund. A customer submits an exchange request with reason and images; an operator performs initial review and the Store Manager makes the final approve/reject decision. The old item must be received and inspected before the replacement item is finally issued/reserved. Replacement stock is checked at finalization. Price difference is collected when the replacement costs more or refunded under the refund policy when it costs less. All stock and payment changes are recorded.
+- Full and partial refunds are supported. An operator may create a refund request, but final approval belongs to the Store Manager. Record amount, reason, time, order, method, requester, and approver. This also applies to money collected through COD. Original payment/refund records are immutable and retained.
+
+#### Fulfillment, packaging, and warehouses
+
+- MEDISA is designed for multiple warehouses, even if the initial operation uses one. Administrators can define warehouses and a default warehouse; inventory is tracked per variant per warehouse. Support transfers, stock-in/out records, and per-warehouse inventory/value reports.
+- In version one, each customer order is fulfilled from one warehouse only. The system checks the default warehouse first, then other warehouses; the Store Manager may override the automatic assignment. Do not split a single order across multiple warehouses in version one.
+- Warehouse transfer is a two-stage process: record the transfer request (source, destination, variant, quantity), then confirm physical receipt at the destination. In-transit goods are not sellable at either location. Partial receipt is allowed; shortage, damage, or discrepancy is recorded. Destination stock increases only for quantities received in acceptable condition and confirmed.
+- Damaged goods are held out of sale until a manager decides whether they can be repaired, returned to sellable inventory, or scrapped. The decision and all stock movements are auditable.
+- Packaging records the packer and completion time. An order is not ready for courier handoff until packaging is complete.
+- During packing, the responsible person checks each order line's variant, quantity, and physical condition. Packing is complete only after all lines have been checked and approved.
+
+#### Procurement, suppliers, and cost accounting
+
+- Supplier management is included in the approved first-version operations scope: supplier identity/contact details, purchase invoices and line items, association of each purchase line with a specific variant, quantity, purchase price, purchase discount and ancillary costs, full/partial supplier payments, supplier balances/debt, and purchase history.
+- Purchase workflow has four stages: Draft (supplier/items/quantity/prices); Purchase Order (approval and supplier financial commitment); Goods Receipt (actual quantity received, including partial/incomplete receipts); Settlement (full/partial payment and remaining balance).
+- Inventory increases only for goods physically received and confirmed, not merely when a purchase order is created.
+- Supplier returns are supported: select the original purchase and lines, record quantity/reason/evidence, reduce inventory only after physical dispatch is confirmed, record supplier refund/credit, adjust supplier balance, and preserve cost/inventory history.
+- Record cost of goods per variant and preserve cost history. At order time, snapshot the applicable cost so later purchase-cost changes do not rewrite historical order profitability.
+- Moving Weighted Average is the approved cost method: each new confirmed receipt recalculates the weighted-average cost for that variant using remaining stock and the new receipt.
+- Gross profit is actual selling revenue after discounts minus the cost of goods. Shipping, advertising, and operating expenses are excluded from gross-profit calculation and can be reported separately.
+- Operating expenses are included in version one. Each expense records amount, category, date, description, and recorder. Categories include advertising/marketing, packaging, payroll, rent/warehouse, software/infrastructure, and other expenses. Reports distinguish gross profit from operating profit.
+
+#### Financial reporting
+
+- Version-one reports include sales, payments awaiting approval, amounts collected through COD, canceled orders and returns, and gross profit using cost of goods.
+- Reports are filterable by date range, payment method, and order status, with Excel export.
+- Financial reports and Excel/PDF exports are available to the Store Manager and authorized finance roles according to permissions. Order operators may access only invoices needed for operational duties.
+- Financial and accounting records must reconcile with invoice details, including separately displayed shipping and tax.
+
+### I. Invoice numbering, access, correction, and reporting clarifications
+
+The invoice design in section C is expanded by the following decisions from the Word record:
+
+- Invoice/order numbers are unique, sequentially allocated according to the approved numbering format, and never reused, including numbers assigned to canceled or voided orders/invoices.
+- Invoice language is Persian. Rial/Toman conversion is performed only for display; stored monetary values remain in the canonical unit.
+- Customers can view, print, and download the invoice as PDF. Access is restricted to the customer who owns the order and authorized staff.
+- Issued invoices are immutable. Only the Store Manager may issue a formal corrective document; a reason is mandatory, and the original invoice remains unchanged.
+- Invoice handling for canceled orders, invoice export/report formats, and exact accounting report filters must follow the detailed approved rules in the source decision record; do not delete or reuse an issued number.
+- Invoice reports must show shipping and tax separately to support reconciliation with financial/accounting reports.
+- Access to financial reports/exports follows role permissions: Store Manager full access; finance staff only within granted finance permissions; order operators only the invoices needed for their operational work.
+
+### J. System operations, audit, backups, and security controls from the Word record
+
+All controls in this section are **Approved — Design Only** unless independently implemented and verified. Preserve separation of duties and do not weaken an existing control when adding a more specific rule.
+
+#### System logs and alerts
+
+- System log levels: INFO, WARNING, ERROR, CRITICAL. ERROR and CRITICAL generate alerts to the Technical Administrator; CRITICAL has higher priority.
+- Only the Technical Administrator may view technical system logs; other staff do not have access. Search/filter by date, severity, service, and Request ID. Log export is restricted to the Technical Administrator.
+- Logs are immutable after creation. Staff and the Technical Administrator cannot manually edit/delete them. Only automated retention may delete ordinary logs after their retention period.
+- Do not store passwords, OTP values, security keys, or confidential customer information in logs.
+- Retention: INFO at least 90 days; WARNING and ERROR at least 12 months; CRITICAL at least 12 months; important security events at least 24 months.
+- Immediate security alerts to the Technical Administrator include repeated failed login attempts, unauthorized-access attempts, user-permission changes, and suspicious administrative activity. These events are retained as important security events for at least 24 months.
+- Login restrictions are temporary and progressive rather than permanent account locks: first offense 2 minutes, second 10 minutes, third 30 minutes, fourth and later 2 hours. After 24 hours without a new offense, the restriction level resets. Customers receive a clear Persian message with the general reason and estimated retry time, without disclosure of sensitive detection rules.
+- When suspicious login activity is identified, send an SMS notification to the customer's registered number after access is restored; do not include OTP codes or sensitive information.
+- Customer session policy: expire after 30 days of inactivity; manual logout revokes immediately; all sessions may be revoked after phone-number change or a significant security event. Session revocation is audited and SMS notification is sent after phone-number change, customer logout-all, or Technical Administrator revocation.
+- Phone-number changes require OTP verification of the new number. Until verification succeeds, the old number remains primary and existing sessions remain valid. On success, replace the number, detach/release the old number for reuse, revoke all prior sessions, send notification, and record the event.
+- A customer may change the primary phone number at most once every 30 days. The Store Manager may grant a documented exception; the reason and manager identity are audited.
+
+#### Account recovery and phone-number history
+
+- If a customer can no longer access the current number, they submit an account-recovery request; the Store Manager reviews and approves it before a number change is permitted.
+- A customer's assertion alone is insufficient. The Store Manager must review sufficient evidence; evidence is used only for that request.
+- Recovery evidence is retained for at most 30 days after the request is finally resolved.
+- The Store Manager should review a complete recovery request within 3 business days. The customer has 7 calendar days to provide requested additional evidence; the request is automatically closed/rejected if the required evidence is not supplied within that period.
+- A customer may submit at most 2 recovery requests in a rolling 30-day period; the Store Manager may grant a documented exception.
+- After approval, the new number must still be verified by OTP. Manual number changes require sufficient evidence, reason, manager identity, and timestamp in immutable audit history.
+- Notify the previous number about the change when it is available; SMS to an unavailable previous number is not mandatory.
+- Phone-number history preserves old/new numbers, change date, and reason. Only the Store Manager and Technical Administrator may view it. Every view is audited. Excel/PDF exports are restricted to those same roles and require requester identity, time, and reason.
+
+#### Sensitive customer information and bulk exports
+
+- Full phone numbers, addresses, and identity details are visible only to staff whose job requires them; other staff see masked values. Access follows least privilege.
+- Full customer details may be displayed only in the relevant task page/action, not in broad search or list results. Each full-detail view requires a reason and audit record.
+- Bulk access/export of sensitive customer data is restricted to the Store Manager and Technical Administrator. Each operation records requester, reason, data scope, record count, and timestamp; fresh identity verification (for example OTP) is required for every separate operation.
+- Default maximum is 1,000 customers per export file; the Technical Administrator may raise the limit for a documented necessity.
+- Sensitive export files are private and downloadable only by the requester through a one-time link valid for at most 15 minutes. After successful download or link expiry, the file is automatically and irrecoverably deleted within at most 15 minutes. Audit retains only creation, download, and deletion events, not the exported sensitive contents.
+- Unauthorized attempts to access/download sensitive export files are security events. Repeated attempts trigger immediate alert to the Technical Administrator. Continued suspicious behavior may temporarily restrict creation of sensitive exports for the account, without disabling ordinary store access. The user receives a Persian notice that sensitive exports are disabled and is directed to the Technical Administrator, without disclosure of detection rules.
+- The Store Manager is also notified when a restriction affects the Store Manager account; such restriction must not remain unobserved by the Technical Administrator and the designated higher oversight role.
+- Access logs for sensitive customer information are retained for at least 24 months, then only removed according to data-retention policy and legal requirements.
+
+#### Security-alert governance and independent review
+
+- Security alerts use the lifecycle: New, Under Investigation, Reviewed, Requires Corrective Action, Closed. Every status transition/follow-up records responsible person, timestamp, and notes in the audit history.
+- Closing an alert requires a recorded investigation result and approval by the Technical Administrator. If the alert concerns the Technical Administrator's own conduct, final approval belongs to the Store Manager. No person may investigate and finally approve an alert concerning their own conduct, even if they hold a senior role.
+- If the Technical Administrator is the subject and the Store Manager cannot review, the alert remains open and is referred for an independent reviewer. It must never close automatically. The Store Manager appoints a reviewer who was not involved and has no conflict of interest; identity, reason, and referral time are recorded.
+- If no eligible independent reviewer is available, the alert remains in “Awaiting Independent Review”; no one may bypass separation of duties and related restrictions are not lifted merely to close the alert.
+- After 3 business days awaiting an independent reviewer, remind the Store Manager; repeat every 3 business days until an independent reviewer is appointed. After more than 7 business days, include the alert in a special overdue report for the Store Manager. After more than 14 business days, escalate it as Critical to the predefined higher oversight authority while keeping the Store Manager informed.
+- The higher oversight authority acknowledges a Critical escalation within 3 business days and appoints an owner. If it does not respond within 3 business days after reminder, escalate to the highest oversight level configured in MEDISA; the alert remains Critical and no security restriction is lifted merely because of escalation delay.
+- An independent final report records incident cause, actions taken, responsible persons/roles, final findings, corrective/preventive actions, and recurrence-prevention measures. A higher authority than the investigator approves the report; incomplete reports are returned and the alert remains open until approved.
+- Final reports for Critical alerts are retained at least 5 years. Deletion is permitted only under formal retention policy/legal requirements, with an auditable deletion record.
+- Full final-report access is limited to the Store Manager, Technical Administrator, and responsible/higher oversight authority. Other staff may see only a non-sensitive summary when job-required and explicitly authorized. Views are audited.
+- PDF/Excel exports of final Critical reports are limited to those same authorized roles and record requester identity, time, reason, and file type. Files are stored privately, available only to the requester via a one-time link valid at most 15 minutes, and irrecoverably deleted within at most 15 minutes after successful download or expiry. Creation/download/deletion are audited.
+- Unauthorized attempts to view or download final Critical reports are logged and repeated attempts trigger immediate alerts to the Technical Administrator and Store Manager.
+- Monthly reporting alerts the Store Manager and Technical Administrator when restrictions on access to final Critical reports or unauthorized-access attempts rise by at least 50% compared with the prior month and at least 5 events occur in the current month. Report the two event categories separately.
+- These monthly alerts follow the same security-alert lifecycle and audit requirements above.
+- Existing approved sensitive-export restriction review rules remain in force: one pending review request per affected user per active restriction; after a decision another request may be submitted; the restriction is lifted only after the Technical Administrator confirms the suspicious cause has been addressed. It never expires solely due to elapsed time.
+
+#### Backup and recovery
+
+- Backups are protected and periodically recovery-tested in an isolated, non-production environment.
+- Daily incremental backups are required.
+- Retention: daily backups at least 30 days; weekly backups at least 12 weeks; each release backup at least 12 months after that release has been superseded.
+- Backup access, protection, verification, and recovery must not expose production secrets or use the primary database for destructive tests.
+
+### K. Reconciliation notes and source precedence
+
+- The supplied Word document is the detailed source for the recent approved decisions consolidated in sections H–J and the OTP correction above. The current Plan's earlier compact Store Core summary contained stale or incomplete statements; this update supersedes those statements where explicitly amended here.
+- Where the Word document contains an initial summary that conflicts with a later, more specific decision in the same document, the later specific decision is recorded as the operative rule and the discrepancy is noted (not silently erased). Examples: wishlist attaches to Product, not Variant; reservation windows differ by payment method; the proposed 10 failed OTP attempts per phone/hour is rejected in the final OTP reconciliation.
+- Geography is retained as its own evidence-controlled workstream. The Word file does not replace the existing geographic source-data decision register; preserve its data-source rules, dry-run evidence, and migration/production approval gates.
+- The entire contents of sections H–J are design approvals only. They must not be reported as implemented without code/test evidence.
+
 
 ### G. Anti-duplication and evidence rule for these decisions
 
@@ -495,20 +647,20 @@ The approved design is detailed in “Consolidated Decision Register — Recent 
 
 The Store Core sequence is recorded in section F. Existing account, OTP, address and geographic foundations are not to be rewritten as part of this phase.
 
-**Open / not approved:** inventory reservation duration; product-to-category cardinality; variant-price/discount precedence; valid variant combinations; guest/authenticated cart persistence and merge policy; guest wishlist policy; production media delivery details; complete order/payment/shipping/delivery state machine; related-product selection rules. See section B.
+**Open / not approved:** exact precedence where variant-specific price and multiple discount rules overlap; detailed variant-combination validation/administration behavior; production media delivery details; related-product selection rules; exceptional transition guards across order/payment/fulfillment state machines. Guest cart and wishlist policies, product-to-category cardinality, and method-specific reservation windows have been decided in the Word record and are no longer open. See sections A, B and H.
 
 ### Phase 6 — Commerce and Operations
 
-**Status: Planned — Not Yet Approved.**
+**Status: Approved — Design Only for the operational decisions recorded in sections H–J; implementation is not authorized. Remaining provider-specific and deployment details are Planned — Not Yet Approved.**
 
-These are roadmap candidates, not approved scope or implementation authorization:
-- Payment gateway integration.
-- Shipping, fulfillment and delivery workflows.
-- Discounts, coupons and promotional-code operations beyond the approved Store Core pricing concepts.
-- Broader content management and operational administration.
-- Production deployment, monitoring, backups and operational hardening.
+The supplied Word record approves first-version design scope for:
+- Online gateway, card-to-card, and COD payment workflows, including payment verification, manual review, and method-specific stock reservations.
+- Order cancellation, failed delivery, returns, exchanges, full/partial refunds, packaging, and fulfillment.
+- Multi-warehouse inventory, one-warehouse-per-order fulfillment in version one, warehouse transfers, damaged-stock handling, supplier management, procurement, supplier returns, and weighted-average cost accounting.
+- Financial reports, operating expenses, supplier balances, and role-scoped exports.
+- System logs, backups, recovery testing, customer account-security workflows, sensitive-data access/export restrictions, and security-alert governance.
 
-Provider choices, business rules, integrations, sequence, acceptance criteria and release boundaries are not approved in the available decision history. Do not select providers or implement these items without separate design review and explicit authorization.
+These are approved design requirements, not implementation evidence or permission to modify code/data. Specific gateway/shipping providers, third-party integrations, hosting topology, production deployment and remaining technical acceptance criteria are still open and require separate review/approval.
 
 ### Phase 7 — Post-launch Improvements and Scale
 
