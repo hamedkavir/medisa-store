@@ -136,13 +136,15 @@ Brand direction:
 
 **Status: Planned — execution package recorded; implementation not yet started/verified.**
 
-- [ ] Connect catalog, category, product, brand, collection, and search pages to the implemented APIs.
-- [ ] Connect cart and wishlist flows, including guest-to-customer merge behavior.
-- [ ] Complete checkout using server-calculated prices, customer addresses, and available payment methods.
-- [ ] Connect customer order history, order details, payment status, and relevant order actions.
-- [ ] Build the customer address-management page and integrate province/city lookup and address CRUD APIs.
-- [ ] Verify loading, empty, validation, permission, and API-error states in Persian RTL.
-- [ ] Run end-to-end tests for the customer purchase journey against the isolated test environment.
+Implement Phase 5.3 in the following order to keep dependencies clear and reduce rework:
+
+1. **5.3A — API foundation and public catalog:** establish any shared frontend API/query infrastructure needed; implement the missing public catalog APIs (products, categories, brands, collections, search, filtering, and product detail); connect Home, Catalog, Search, and Product pages.
+2. **5.3B — Wishlist and cart:** implement the missing wishlist model/API and connect wishlist behavior; connect guest and authenticated carts, item updates/removal, and guest-to-customer cart merge.
+3. **5.3C — Addresses and order history:** build the customer address-management UI using the existing address CRUD and province/city APIs; connect order history, order details, payment status, and supported order actions.
+4. **5.3D — Checkout and payment:** connect checkout using server-calculated prices, address selection, supported payment methods, idempotency, and the existing payment/order response semantics. Account for the unconfigured online gateway behavior; do not interpret its service-unavailable response as proof that no order was created.
+5. **5.3E — End-to-end verification:** verify the complete customer journey, including guest-to-customer transitions, loading/empty/validation/permission/API-error states in Persian RTL, and purchase-flow tests against the isolated test environment.
+
+The packages above are an execution sequence, not evidence that missing APIs already exist. Preserve the existing session/CSRF authentication foundation; do not introduce JWT or redesign authentication.
 
 ### Phase 5.4 — Dedicated React Administration Panel
 
@@ -341,6 +343,8 @@ This section records decisions consolidated from the recent project discussions 
 - Track physical, reserved, and available stock per variant/warehouse. Every stock change (including automated reservation/release) records quantity, reason, timestamp, and actor (staff member or System).
 - Product-level discounts apply by default to all variants; variant-specific discounts may also be configured. The precise precedence when a variant has its own price and both product-level and variant-level discounts apply remains an explicit open detail.
 - Discount validity may have start/end dates; backend calculations are authoritative, and a discount must not produce a negative price or exceed the applicable base price.
+
+**Discount implementation reminder (not yet implemented or fully specified):** Keep customer-facing product/variant discounts separate from promotional codes/coupons. Product-level discounts should apply to variants by default, with optional variant-specific discounts and optional validity windows. Plan product/variant discount rules as part of catalog pricing and their administration; treat promotional codes/campaigns as a separate later work package. Before implementation, resolve the open precedence rule for a variant with its own base-price override when both product-level and variant-level discounts apply. All effective prices and discount validation must remain server-authoritative. Phase 5.2B did not implement discounts or coupons; this note records future work and does not authorize implementation.
 
 #### Publication and out-of-stock behavior
 
