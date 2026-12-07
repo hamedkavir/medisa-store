@@ -1,4 +1,7 @@
-from django.db import IntegrityError, transaction
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+from django.db import IntegrityError, close_old_connections, connection, transaction
 from django.test import TransactionTestCase
 
 from catalog.models import (
@@ -141,3 +144,44 @@ class ProductCategoryDatabaseConstraintTests(TransactionTestCase):
             )
 
         self.assertEqual(product.categories.count(), 2)
+
+    def test_concurrent_removal_of_different_category_links_is_serialized(self):
+        if connection.vendor != "postgresql":
+            self.skipTest("This concurrency guarantee is PostgreSQL-specific.")
+
+        second = Category.objects.create(
+            name="روسری",
+            slug="headscarf",
+        )
+        product, _ = self.create_product(categories=[self.category, second])
+        barrier = Barrier(2)
+
+        def remove_link(category_id):
+            close_old_connections()
+            try:
+                try:
+                    with transaction.atomic():
+                        barrier.wait(timeout=10)
+                        ProductCategory.objects.filter(
+                            product_id=product.pk,
+                            category_id=category_id,
+                        ).delete()
+                except IntegrityError:
+                    return "rejected"
+                return "deleted"
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            outcomes = list(
+                executor.map(
+                    remove_link,
+                    (self.category.pk, second.pk),
+                )
+            )
+
+        self.assertCountEqual(outcomes, ["deleted", "rejected"])
+        self.assertEqual(
+            ProductCategory.objects.filter(product=product).count(),
+            1,
+        )
