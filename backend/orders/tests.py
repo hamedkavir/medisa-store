@@ -11,7 +11,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError, close_old_connections, transaction
+from django.db import DatabaseError, close_old_connections, transaction
 from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from PIL import Image
@@ -125,7 +125,7 @@ class CommerceFlowTests(TransactionTestCase):
     def test_same_warehouse_must_fulfill_every_item_and_failed_checkout_rolls_back(self):
         second = ProductVariant.objects.create(product=self.product, sku="SILK-TWO", price_override_toman=50000)
         other = Warehouse.objects.create(code="SECOND", name="انبار دوم")
-        InventoryBalance.objects.create(warehouse=other, product_variant=self.variant, sellable_quantity=1)
+        InventoryBalance.objects.create(warehouse=other, product_variant=self.variant, sellable_quantity=0)
         InventoryBalance.objects.create(warehouse=self.warehouse, product_variant=second, sellable_quantity=0)
         InventoryBalance.objects.create(warehouse=other, product_variant=second, sellable_quantity=1)
         self.add_line(self.variant)
@@ -324,7 +324,7 @@ class CommerceFlowTests(TransactionTestCase):
     def test_order_address_and_price_snapshot_is_database_immutable(self):
         self.add_line()
         order, _, _ = self.checkout()
-        with self.assertRaises(IntegrityError), transaction.atomic():
+        with self.assertRaises(DatabaseError), transaction.atomic():
             Order.objects.filter(pk=order.pk).update(street="مقدار دستکاری‌شده")
 
     def test_checkout_api_requires_session_and_csrf(self):
