@@ -214,6 +214,7 @@ def review_card_transfer(*, submission_id, actor, approve, reason):
         raise ValidationError("ثبت علت بررسی رسید الزامی است.")
     now = timezone.now()
     CardTransferSubmission.objects.filter(pk=submission.pk).update(approved=approve, reviewed_by=actor, review_reason=reason.strip(), reviewed_at=now)
+    submission.refresh_from_db()
     payment.status = Payment.Status.SUCCEEDED if approve else Payment.Status.REJECTED
     payment.verified_at = now if approve else None
     payment.save(update_fields=("status", "verified_at", "updated_at"))
