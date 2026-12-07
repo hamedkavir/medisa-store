@@ -179,6 +179,8 @@ INSTALLED_APPS = [
     "accounts",
     "catalog",
     "inventory",
+    "orders",
+    "payments",
 ]
 AUTH_USER_MODEL = "accounts.User"
 
@@ -327,6 +329,11 @@ REST_FRAMEWORK = {
 STATIC_URL = 'static/'
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+PRIVATE_MEDIA_ROOT = BASE_DIR / "private_media"
+
+# Provider credentials stay in the deployment environment; only the adapter's
+# import path is configured here.
+MEDISA_PAYMENT_GATEWAY = os.getenv("MEDISA_PAYMENT_GATEWAY", "").strip()
 
 
 # Email

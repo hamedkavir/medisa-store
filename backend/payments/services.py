@@ -1,0 +1,308 @@
+import uuid
+from urllib.parse import urlsplit
+
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.utils import timezone
+
+from inventory.reservations import expire_order_if_due, secure_order_reservations
+from orders.models import Order, OrderEvent
+from payments.gateways import GatewayUnavailable, VerifiedCallback, get_gateway
+from payments.models import CODCollection, CardTransferSubmission, Payment, PaymentEvent
+
+
+def _lock_order(order_id):
+    try:
+        return Order.objects.select_for_update().get(pk=order_id)
+    except Order.DoesNotExist:
+        raise ValidationError("سفارش پیدا نشد.") from None
+
+
+def _event(payment, event_type, key, **kwargs):
+    return PaymentEvent.objects.create(payment=payment, event_type=event_type, idempotency_key=key, **kwargs)
+
+
+def initiate_online_payment(payment_id):
+    """Claim an attempt transactionally; perform provider I/O after releasing DB locks."""
+    gateway = get_gateway()
+    expired_order = None
+    with transaction.atomic():
+        order_id = Payment.objects.filter(pk=payment_id).values_list("order_id", flat=True).first()
+        if order_id is None:
+            raise ValidationError("پرداخت پیدا نشد.")
+        order = _lock_order(order_id)
+        expire_order_if_due(order.pk)
+        order.refresh_from_db()
+        payment = Payment.objects.select_for_update().get(pk=payment_id)
+        if order.status == Order.Status.CANCELLED:
+            expired_order = order
+        elif order.payment_method != Order.PaymentMethod.ONLINE or order.status != Order.Status.PLACED:
+            raise ValidationError("این سفارش برای شروع پرداخت آنلاین آماده نیست.")
+        elif payment.status == Payment.Status.INITIATED and payment.redirect_url:
+            return payment
+        elif payment.status not in (Payment.Status.PENDING, Payment.Status.INITIATED):
+            raise ValidationError("تلاش پرداخت در وضعیت قابل شروع نیست.")
+        elif payment.status == Payment.Status.PENDING:
+            payment.status = Payment.Status.INITIATED
+            payment.save(update_fields=("status", "updated_at"))
+            _event(payment, PaymentEvent.EventType.INITIATED, uuid.uuid5(payment.pk, "initiated"))
+    if expired_order:
+        raise ValidationError("مهلت رزرو موجودی به پایان رسیده است.")
+
+    try:
+        result = gateway.start_payment(payment=payment, idempotency_key=str(payment.pk))
+    except Exception as error:
+        raise GatewayUnavailable("Gateway initiation did not complete; retry with the same attempt.") from error
+    required = {"gateway", "redirect_url"}
+    if not isinstance(result, dict) or not required.issubset(result):
+        raise GatewayUnavailable("Gateway returned an invalid initiation response.")
+    redirect_url = urlsplit(result.get("redirect_url", ""))
+    if redirect_url.scheme != "https" or not redirect_url.netloc:
+        raise GatewayUnavailable("Gateway returned an unsafe redirect URL.")
+    with transaction.atomic():
+        current = Payment.objects.select_for_update().get(pk=payment.pk)
+        if current.status == Payment.Status.INITIATED:
+            current.gateway = result["gateway"]
+            current.gateway_transaction_id = result.get("transaction_id", "")
+            current.redirect_url = result["redirect_url"]
+            current.save(update_fields=("gateway", "gateway_transaction_id", "redirect_url", "updated_at"))
+    return current
+
+
+def process_gateway_callback(payload):
+    """Apply only an adapter-verified callback, once per provider event."""
+    gateway = get_gateway()
+    result = gateway.verify_callback(payload)
+    if not isinstance(result, VerifiedCallback):
+        raise ValidationError("پاسخ اعتبارسنجی درگاه نامعتبر است.")
+    try:
+        payment_id = uuid.UUID(result.payment_id)
+    except (ValueError, TypeError):
+        raise ValidationError("شناسه پرداخت نامعتبر است.") from None
+    if (not result.event_id or len(result.event_id) > 160 or not result.transaction_id
+            or len(result.transaction_id) > 160 or isinstance(result.amount_toman, bool)
+            or not isinstance(result.amount_toman, int)):
+        raise ValidationError("اطلاعات بازگشت درگاه ناقص است.")
+
+    with transaction.atomic():
+        payment_hint = Payment.objects.filter(pk=payment_id).values("order_id").first()
+        if payment_hint is None:
+            raise ValidationError("پرداخت پیدا نشد.")
+        order = _lock_order(payment_hint["order_id"])
+        expire_order_if_due(order.pk)
+        order.refresh_from_db()
+        payment = Payment.objects.select_for_update().get(pk=payment_id)
+        prior = PaymentEvent.objects.filter(payment=payment, provider_event_id=result.event_id).first()
+        if prior:
+            return payment, False
+        event_key = uuid.uuid5(payment.pk, f"gateway-event:{result.event_id}")
+        if payment.status == Payment.Status.SUCCEEDED:
+            if payment.gateway_transaction_id != result.transaction_id:
+                raise ValidationError("شناسه تراکنش با پرداخت موفق ثبت‌شده متفاوت است.")
+            _event(payment, PaymentEvent.EventType.CALLBACK, event_key, provider_event_id=result.event_id, outcome="duplicate_verified")
+            return payment, False
+        if payment.status != Payment.Status.INITIATED:
+            _event(payment, PaymentEvent.EventType.CALLBACK, event_key, provider_event_id=result.event_id, outcome="late_ignored")
+            return payment, False
+        if result.amount_toman != payment.amount_toman:
+            raise ValidationError("مبلغ تأییدشده درگاه با مبلغ سفارش برابر نیست.")
+        if order.status == Order.Status.CANCELLED:
+            _event(payment, PaymentEvent.EventType.CALLBACK, event_key, provider_event_id=result.event_id, outcome="cancelled_order_ignored")
+            return payment, False
+
+        payment.gateway_transaction_id = result.transaction_id
+        payment.gateway_reference = result.reference
+        payment.status = Payment.Status.SUCCEEDED if result.succeeded else Payment.Status.FAILED
+        payment.verified_at = timezone.now()
+        payment.save(update_fields=("gateway_transaction_id", "gateway_reference", "status", "verified_at", "updated_at"))
+        _event(payment, PaymentEvent.EventType.CALLBACK, event_key, provider_event_id=result.event_id, outcome=payment.status)
+        event_type = PaymentEvent.EventType.SUCCEEDED if result.succeeded else PaymentEvent.EventType.FAILED
+        _event(payment, event_type, uuid.uuid5(payment.pk, f"result:{result.event_id}"), outcome=payment.status)
+        if result.succeeded:
+            order.status = Order.Status.CONFIRMED
+            order.confirmed_at = payment.verified_at
+            order.save(update_fields=("status", "confirmed_at", "updated_at"))
+            secure_order_reservations(order.pk, reason="تأیید آنلاین درگاه")
+            OrderEvent.objects.create(order=order, event_type="payment_confirmed")
+        return payment, True
+
+
+@transaction.atomic
+def create_payment_retry(*, order_id, customer, idempotency_key):
+    order = _lock_order(order_id)
+    if order.customer_id != customer.pk or order.payment_method != Order.PaymentMethod.ONLINE:
+        raise ValidationError("این سفارش پرداخت آنلاین قابل شروع مجدد ندارد.")
+    if order.status != Order.Status.PLACED:
+        raise ValidationError("وضعیت سفارش اجازه تلاش مجدد پرداخت نمی‌دهد.")
+    if order.payments.filter(status__in=(Payment.Status.PENDING, Payment.Status.INITIATED, Payment.Status.PENDING_REVIEW)).exists():
+        raise ValidationError("یک تلاش پرداخت هنوز باز است.")
+    existing = order.payments.filter(idempotency_key=idempotency_key).first()
+    if existing:
+        return existing
+    attempt = (order.payments.order_by("-attempt_number").values_list("attempt_number", flat=True).first() or 0) + 1
+    payment = Payment.objects.create(order=order, attempt_number=attempt, amount_toman=order.total_toman, status=Payment.Status.PENDING, idempotency_key=idempotency_key)
+    _event(payment, PaymentEvent.EventType.CREATED, uuid.uuid5(payment.pk, "created"), actor=customer)
+    return payment
+
+
+@transaction.atomic
+def submit_card_transfer(*, order_id, customer, image, source_card_last_four, amount_toman, transferred_at, idempotency_key, receipt_sha256):
+    if not isinstance(idempotency_key, uuid.UUID):
+        raise ValidationError("کلید Idempotency باید UUID معتبر باشد.")
+    order = _lock_order(order_id)
+    if order.customer_id != customer.pk or order.payment_method != Order.PaymentMethod.CARD_TO_CARD:
+        raise ValidationError("این سفارش برای ارسال رسید کارت‌به‌کارت مجاز نیست.")
+    duplicate = CardTransferSubmission.objects.select_related("payment").filter(idempotency_key=idempotency_key).first()
+    if duplicate:
+        matches = duplicate.payment.order_id == order.pk and duplicate.receipt_sha256 == receipt_sha256 and duplicate.source_card_last_four == source_card_last_four and duplicate.transferred_amount_toman == amount_toman and duplicate.transferred_at == transferred_at and duplicate.submitted_by_id == customer.pk
+        if not matches:
+            raise ValidationError("کلید Idempotency قبلاً با اطلاعات رسید دیگری استفاده شده است.")
+        return duplicate, False
+    if order.status != Order.Status.PLACED:
+        raise ValidationError("سفارش دیگر در وضعیت ارسال رسید نیست.")
+    payment = order.payments.select_for_update().order_by("-attempt_number").first()
+    if payment is None or payment.status not in (Payment.Status.PENDING, Payment.Status.REJECTED, Payment.Status.FAILED):
+        raise ValidationError("تلاش پرداخت قبلی هنوز قابل بررسی است.")
+    if payment.status != Payment.Status.PENDING:
+        attempt = payment.attempt_number + 1
+        payment = Payment.objects.create(order=order, attempt_number=attempt, amount_toman=order.total_toman, status=Payment.Status.PENDING, idempotency_key=uuid.uuid5(idempotency_key, "card-transfer-payment"))
+        _event(payment, PaymentEvent.EventType.CREATED, uuid.uuid5(payment.pk, "created"), actor=customer)
+    submission = CardTransferSubmission(
+        payment=payment,
+        receipt_image=image,
+        source_card_last_four=source_card_last_four,
+        transferred_amount_toman=amount_toman,
+        transferred_at=transferred_at,
+        receipt_sha256=receipt_sha256,
+        idempotency_key=idempotency_key,
+        submitted_by=customer,
+    )
+    submission.full_clean()
+    submission.save()
+    payment.status = Payment.Status.PENDING_REVIEW
+    payment.save(update_fields=("status", "updated_at"))
+    _event(payment, PaymentEvent.EventType.RECEIPT_SUBMITTED, uuid.uuid5(submission.pk, "submitted"), actor=customer)
+    return submission, True
+
+
+@transaction.atomic
+def review_card_transfer(*, submission_id, actor, approve, reason):
+    if not actor.has_perm("payments.review_cardtransfersubmission"):
+        raise ValidationError("مجوز بررسی رسید انتقال را ندارید.")
+    hint = CardTransferSubmission.objects.filter(pk=submission_id).values("payment_id", "payment__order_id").first()
+    if hint is None:
+        raise ValidationError("رسید پیدا نشد.")
+    order = _lock_order(hint["payment__order_id"])
+    expire_order_if_due(order.pk)
+    order.refresh_from_db()
+    if order.status == Order.Status.CANCELLED:
+        submission = CardTransferSubmission.objects.select_for_update().get(pk=submission_id)
+        return submission, False
+    if approve:
+        secure_order_reservations(order.pk, actor=actor, reason="تأیید رسید کارت‌به‌کارت")
+    payment = Payment.objects.select_for_update().get(pk=hint["payment_id"])
+    submission = CardTransferSubmission.objects.select_for_update().get(pk=submission_id)
+    if submission.approved is not None:
+        if submission.approved == approve and submission.review_reason == reason:
+            return submission, False
+        raise ValidationError("این رسید قبلاً بررسی شده است.")
+    if payment.status != Payment.Status.PENDING_REVIEW or order.status != Order.Status.PLACED:
+        raise ValidationError("رسید در وضعیت قابل بررسی نیست.")
+    if approve and submission.transferred_amount_toman != payment.amount_toman:
+        raise ValidationError("مبلغ رسید باید دقیقاً با مبلغ سفارش برابر باشد.")
+    if not reason or not reason.strip():
+        raise ValidationError("ثبت علت بررسی رسید الزامی است.")
+    now = timezone.now()
+    CardTransferSubmission.objects.filter(pk=submission.pk).update(approved=approve, reviewed_by=actor, review_reason=reason.strip(), reviewed_at=now)
+    submission.refresh_from_db()
+    payment.status = Payment.Status.SUCCEEDED if approve else Payment.Status.REJECTED
+    payment.verified_at = now if approve else None
+    payment.save(update_fields=("status", "verified_at", "updated_at"))
+    event_type = PaymentEvent.EventType.APPROVED if approve else PaymentEvent.EventType.REJECTED
+    _event(payment, event_type, uuid.uuid5(submission.pk, "approved" if approve else "rejected"), actor=actor, reason=reason.strip(), outcome=payment.status)
+    if approve:
+        order.status = Order.Status.CONFIRMED
+        order.confirmed_at = now
+        order.save(update_fields=("status", "confirmed_at", "updated_at"))
+        OrderEvent.objects.create(order=order, event_type="payment_confirmed", actor=actor)
+    return submission, True
+
+
+@transaction.atomic
+def confirm_cod_order(*, order_id, actor):
+    if not actor.has_perm("orders.confirm_cod_order"):
+        raise ValidationError("مجوز تأیید سفارش پرداخت هنگام تحویل را ندارید.")
+    order = _lock_order(order_id)
+    if order.payment_method != Order.PaymentMethod.COD:
+        raise ValidationError("این سفارش روش پرداخت COD ندارد.")
+    if order.status == Order.Status.CONFIRMED:
+        return order, False
+    if order.status != Order.Status.PLACED:
+        raise ValidationError("سفارش در وضعیت تأیید COD نیست.")
+    expire_order_if_due(order.pk)
+    order.refresh_from_db()
+    if order.status == Order.Status.CANCELLED:
+        return order, False
+    now = timezone.now()
+    secure_order_reservations(order.pk, actor=actor, reason="تأیید سفارش COD")
+    order.status = Order.Status.CONFIRMED
+    order.confirmed_at = now
+    order.save(update_fields=("status", "confirmed_at", "updated_at"))
+    OrderEvent.objects.create(order=order, event_type="cod_confirmed", actor=actor)
+    return order, True
+
+
+@transaction.atomic
+def record_cod_collection(*, payment_id, actor, amount_toman, collected_at, idempotency_key):
+    if not actor.has_perm("payments.record_cod_collection"):
+        raise ValidationError("مجوز ثبت وجه COD را ندارید.")
+    hint = Payment.objects.filter(pk=payment_id).values("order_id").first()
+    if hint is None:
+        raise ValidationError("پرداخت پیدا نشد.")
+    order = _lock_order(hint["order_id"])
+    payment = Payment.objects.select_for_update().get(pk=payment_id)
+    existing = CODCollection.objects.filter(idempotency_key=idempotency_key).first()
+    if existing:
+        if (existing.payment_id != payment.pk or existing.amount_toman != amount_toman
+                or existing.recorded_by_id != actor.pk or existing.collected_at != collected_at):
+            raise ValidationError("کلید Idempotency برای ثبت وجه دیگری استفاده شده است.")
+        return existing, False
+    if order.payment_method != Order.PaymentMethod.COD or order.status not in (Order.Status.CONFIRMED, Order.Status.PREPARING):
+        raise ValidationError("دریافت وجه COD پس از تأیید سفارش مجاز است.")
+    if payment.status == Payment.Status.SUCCEEDED:
+        raise ValidationError("وجه کامل قبلاً ثبت شده است.")
+    received = sum(payment.cod_collections.filter(voided_at__isnull=True).values_list("amount_toman", flat=True))
+    if amount_toman <= 0 or received + amount_toman > payment.amount_toman:
+        raise ValidationError("مبلغ دریافتی از مانده COD بیشتر است یا نامعتبر است.")
+    collection = CODCollection.objects.create(payment=payment, amount_toman=amount_toman, idempotency_key=idempotency_key, collected_at=collected_at, recorded_by=actor)
+    complete = received + amount_toman == payment.amount_toman
+    if complete:
+        payment.status = Payment.Status.SUCCEEDED
+        payment.verified_at = timezone.now()
+        payment.save(update_fields=("status", "verified_at", "updated_at"))
+    _event(payment, PaymentEvent.EventType.COD_COLLECTED, uuid.uuid5(collection.pk, "collected"), actor=actor, outcome="complete" if complete else "partial", reason=f"CODCollection:{collection.pk}")
+    return collection, True
+
+
+@transaction.atomic
+def void_cod_collection(*, collection_id, actor, reason):
+    if not actor.has_perm("payments.void_codcollection"):
+        raise ValidationError("مجوز اصلاح ثبت وجه COD را ندارید.")
+    hint = CODCollection.objects.filter(pk=collection_id).values("payment_id", "payment__order_id").first()
+    if hint is None:
+        raise ValidationError("ثبت وجه پیدا نشد.")
+    order = _lock_order(hint["payment__order_id"])
+    payment = Payment.objects.select_for_update().get(pk=hint["payment_id"])
+    collection = CODCollection.objects.select_for_update().get(pk=collection_id)
+    if collection.voided_at:
+        return collection, False
+    if not reason.strip():
+        raise ValidationError("علت اصلاح الزامی است.")
+    CODCollection.objects.filter(pk=collection.pk).update(voided_at=timezone.now(), voided_by=actor, void_reason=reason.strip())
+    remaining = sum(payment.cod_collections.filter(voided_at__isnull=True).values_list("amount_toman", flat=True)) - collection.amount_toman
+    if payment.status == Payment.Status.SUCCEEDED and remaining < payment.amount_toman:
+        payment.status = Payment.Status.PENDING
+        payment.verified_at = None
+        payment.save(update_fields=("status", "verified_at", "updated_at"))
+    _event(payment, PaymentEvent.EventType.COLLECTION_VOIDED, uuid.uuid5(collection.pk, "void"), actor=actor, reason=reason.strip())
+    return collection, True

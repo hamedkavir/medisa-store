@@ -1,6 +1,6 @@
 # MEDISA — Project Plan
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 ## Project Overview
 
@@ -107,14 +107,28 @@ Brand direction:
 
 ## Phase 5 — Store Core
 
-**Status: Planned — store-domain backend APIs. Frontend page UIs exist for Home, Catalog, Search, Product, Cart, Wishlist, Checkout, and Account, but they are not yet connected to real product/cart/wishlist/checkout/order data.**
+**Status: Backend implementation completed through Phase 5.2B and verified by the full backend test suite. Frontend page UIs exist, but product/catalog/cart/checkout/order workflows are not yet fully integrated with these APIs.**
 
-- [ ] Product catalog and categories.
-- [ ] Product attributes, variants, and inventory.
-- [ ] Search, filtering, and sorting.
-- [ ] Shopping cart.
-- [ ] Checkout and order creation/history.
-- [ ] Immutable delivery-address snapshot at final order submission.
+### Phase 5.1 — Product Catalog
+
+- [x] Product and category domain, brands, collections, configurable attributes, variants, pricing, and product/variant media.
+- [x] Catalog integrity constraints and PostgreSQL enforcement for cross-table primary product media.
+
+### Phase 5.2A — Inventory
+
+- [x] Multi-warehouse inventory balances, immutable stock movement ledger, stock adjustments, and condition tracking.
+- [x] Inventory reservations, warehouse transfers, partial receipts, and shortage reconciliation.
+- [x] Database integrity safeguards and isolated concurrency/integrity tests.
+
+### Phase 5.2B — Cart, Checkout, Orders, and Payments
+
+- [x] Customer and guest carts, cart merging, server-side price calculation, and idempotent checkout.
+- [x] Order creation with immutable product, variant, and delivery-address snapshots.
+- [x] Single-warehouse order allocation and concurrency-safe inventory reservations with expiry and release handling.
+- [x] Online payment adapter/callback workflow, card-to-card receipt submission and review, and COD confirmation/collection workflows.
+- [x] Payment/order event history, PostgreSQL integrity guards, staff administration, and isolated service/API tests.
+
+**Current boundary:** Shipping charges, taxes, discounts/promotions, fulfillment/delivery workflows, and a production-selected/configured online payment provider remain outside this completed scope. Frontend commerce API integration also remains pending.
 
 ## Phase 6 — Commerce and Operations
 
@@ -128,16 +142,15 @@ Brand direction:
 
 ## Verification and Repository State
 
-- Latest recorded full backend test run: **323 tests passed** using the isolated test runner and the separate `test_medisa_db` database.
-- Latest recorded real frontend/backend auth integration test (2026-12-05): successful new-customer OTP registration, session persistence after reload, and logout using the real Django backend and real Vite frontend; no mock or fetch stub was used.
-- Staff/superuser OTP customer login remains intentionally denied. An earlier failed test was caused by using a staff/superuser number; the challenge was consumed and login was rejected by design, not by an OTP defect.
-- Migration consistency check: `makemigrations --check --dry-run` reported no changes at the latest recorded verification.
-- Existing primary database `medisa_db` must be preserved; tests run against the separate test database.
+- Full backend suite for Phase 5.2B: **520 tests passed** on 2026-12-07 using `manage_isolated_tests.py test --keepdb` against the existing isolated `test_medisa_db` database; runtime 96.787 seconds.
+- The focused Orders suite also passed: **12 tests passed** after the final Phase 5.2B fixes.
+- Django system checks reported no issues during the full run. Geographic import dry-run tests emitted expected read-only warnings and completed successfully.
+- The test database was preserved. No tests were run against the primary database `medisa_db`, and no production migration was applied as part of Phase 5.2B verification.
+- Existing guarded migration `addresses.0002_replace_address_line_with_district_and_street` remains intentionally unapplied pending its separate data review and approval.
+- The real frontend/backend authentication integration test (2026-12-05) verified new-customer OTP registration, session persistence after reload, and logout using the real Django backend and Vite frontend.
+- Frontend commerce integration remains pending: product/catalog/search/cart/wishlist/checkout/order pages are not yet fully connected to the implemented backend APIs. The frontend customer-address page and production same-origin deployment are also not yet implemented or verified.
 - Geographic 1404 data was imported and verified; do not rerun the import during routine development.
-- Latest `main` commit: `492bedd` — `docs: clarify Task 10 design history versus as-built contract`.
-- Frontend is implemented; product/catalog/search/cart/wishlist/checkout/order backend integration remains pending. The frontend customer-address page and production same-origin deployment are not yet implemented or verified.
-- Frontend/auth implementation and these documentation updates are currently uncommitted in the active worktree.
-- Current project worktree may contain local, untracked user files; do not delete or stage them as part of unrelated tasks.
+- Phase 5.2B changes are recorded in PR #4 and merged into `main` only after the merge operation is confirmed.
 
 ## Project Safety Rules
 
@@ -672,11 +685,21 @@ Verification reported:
 - Migration forward and reverse SQL inspected.
 - Django system check and migration consistency check passed.
 
-**Database status:** Catalog migrations 0001–0004 have not been applied to the primary `medisa_db` database.
+**Database status:** This execution did not apply catalog migrations; the primary `medisa_db` database was not queried. Catalog migration definitions through 0005 are present.
 
 **Remaining:** Final migration and code review, documentation reconciliation, and explicit approval before any production database migration.
 
-**Open / not approved:** exact precedence where variant-specific price and multiple discount rules overlap; detailed variant-combination validation/administration behavior; production media delivery details; related-product selection rules; exceptional transition guards across order/payment/fulfillment state machines. Guest cart and wishlist policies, product-to-category cardinality, and method-specific reservation windows have been decided in the Word record and are no longer open. See sections A, B and H.
+**Open / not approved:** variant-specific pricing precedence if future promotion rules are introduced; detailed variant-combination administration behavior; production media delivery details; related-product selection rules; fulfillment state transitions. Order and payment transition guards are implemented in Phase 5.2B. Discounts/coupons are excluded from v1. Guest cart and wishlist policies, product-to-category cardinality, and method-specific reservation windows have been decided in the Word record and are no longer open. See sections A, B and H.
+
+#### Phase 5.2B — Orders, reservations, payments, and checkout
+
+**Status: Implemented on a feature branch; isolated test verification and human-reviewed migration deployment remain pending.**
+
+Implemented backend scope: customer and guest variant carts; server-priced checkout from the cart; address, product, variant, attribute, brand, and image snapshots; one-warehouse fulfillment selection; order and payment-attempt history; per-order-item inventory reservations; expiry worker command; online gateway adapter contract and idempotent verified callback handling; card-to-card receipt submission and permissioned review; COD confirmation and partial collection; cancellation and audit events. Checkout does not reserve stock until order creation. Discounts and coupons are excluded from v1. Session authentication and CSRF remain the customer API contract; the signed provider callback is the only unauthenticated payment endpoint.
+
+The approved reservation windows remain online 15 minutes, card-to-card 2 hours, and COD 30 minutes. Each reservation stores its expiry; the manager-editable policy rows are seeded at those defaults. PostgreSQL migrations add an order-number sequence, deferred order/item/payment integrity checks, and immutable snapshot and ledger guards. No migration has been applied to any database as part of this implementation.
+
+**Open integration limit:** a gateway adapter interface is present, but no provider is selected or configured. Online checkout therefore creates the order and reservation but returns a service-unavailable response until an adapter is configured; the reservation then expires normally. Shipping/tax pricing and delivery/fulfillment transitions remain outside this package; v1 order totals currently use the server-calculated item subtotal with zero shipping and tax. The protected `addresses.0002_replace_address_line_with_district_and_street` migration remains outside the migration plan and must stay unapplied.
 
 ### Phase 6 — Commerce and Operations
 

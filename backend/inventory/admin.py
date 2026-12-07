@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import InventoryBalance, Warehouse
+from .models import InventoryBalance, InventoryReservation, InventoryReservationEvent, ReservationPolicy, Warehouse
 
 
 @admin.register(Warehouse)
@@ -51,3 +51,40 @@ class InventoryBalanceAdmin(admin.ModelAdmin):
     @admin.display(description="موجودی قابل سفارش")
     def available_quantity_display(self, obj):
         return obj.available_quantity
+
+
+@admin.register(ReservationPolicy)
+class ReservationPolicyAdmin(admin.ModelAdmin):
+    list_display = ("payment_method", "duration_seconds", "updated_at")
+    readonly_fields = ("id", "updated_at")
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(InventoryReservation)
+class InventoryReservationAdmin(admin.ModelAdmin):
+    list_display = ("order_item", "balance", "quantity", "status", "expires_at")
+    list_filter = ("status", "balance__warehouse")
+    readonly_fields = tuple(field.name for field in InventoryReservation._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(InventoryReservationEvent)
+class InventoryReservationEventAdmin(admin.ModelAdmin):
+    list_display = ("reservation", "event_type", "quantity", "actor", "created_at")
+    readonly_fields = tuple(field.name for field in InventoryReservationEvent._meta.fields)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
