@@ -105,9 +105,9 @@ Brand direction:
 - Language and layout: Persian, RTL
 - Visual direction: modern, scalable catalog, cost-conscious implementation
 
-## Phase 5 — Store Core
+## Phase 5 — Store Core and Frontend Commerce
 
-**Status: Backend implementation completed through Phase 5.2B and verified by the full backend test suite. Frontend page UIs exist, but product/catalog/cart/checkout/order workflows are not yet fully integrated with these APIs.**
+**Status: Backend implementation completed through Phase 5.2B and verified. Frontend commerce integration and the dedicated React administration panel remain planned execution packages.**
 
 ### Phase 5.1 — Product Catalog
 
@@ -122,6 +122,8 @@ Brand direction:
 
 ### Phase 5.2B — Cart, Checkout, Orders, and Payments
 
+**Status: Completed — merged into `main`, implemented and verified.**
+
 - [x] Customer and guest carts, cart merging, server-side price calculation, and idempotent checkout.
 - [x] Order creation with immutable product, variant, and delivery-address snapshots.
 - [x] Single-warehouse order allocation and concurrency-safe inventory reservations with expiry and release handling.
@@ -130,6 +132,37 @@ Brand direction:
 
 **Current boundary:** Shipping charges, taxes, discounts/promotions, fulfillment/delivery workflows, and a production-selected/configured online payment provider remain outside this completed scope. Frontend commerce API integration also remains pending.
 
+### Phase 5.3 — React Storefront Commerce Integration
+
+**Status: Planned — execution package recorded; implementation not yet started/verified.**
+
+- [ ] Connect catalog, category, product, brand, collection, and search pages to the implemented APIs.
+- [ ] Connect cart and wishlist flows, including guest-to-customer merge behavior.
+- [ ] Complete checkout using server-calculated prices, customer addresses, and available payment methods.
+- [ ] Connect customer order history, order details, payment status, and relevant order actions.
+- [ ] Build the customer address-management page and integrate province/city lookup and address CRUD APIs.
+- [ ] Verify loading, empty, validation, permission, and API-error states in Persian RTL.
+- [ ] Run end-to-end tests for the customer purchase journey against the isolated test environment.
+
+### Phase 5.4 — Dedicated React Administration Panel
+
+**Status: Planned — execution package recorded; implementation not yet started/verified.**
+
+Build a dedicated Persian RTL React administration area backed by authenticated Django REST Framework administration APIs. Django Admin may remain available as a technical/support tool and is not a substitute for this interface.
+
+Planned functional scope:
+- [ ] Admin authentication/session handling, role-aware navigation, and permission-denied states using the existing session/CSRF architecture.
+- [ ] Dashboard and operational summaries appropriate to the staff role.
+- [ ] Product, variant, SKU, pricing, publication, and product/variant media management.
+- [ ] Category hierarchy, brands, collections, configurable attributes, and product assignments.
+- [ ] Inventory balances, stock adjustments, warehouse operations, transfers, receipts, and shortage visibility, consistent with approved inventory rules.
+- [ ] Order search/details and authorized order/payment review and management workflows.
+- [ ] Customer and address lookup, customer review moderation, and approved customer-service workflows.
+- [ ] Role-scoped reports, audit visibility, and operational settings where supported by approved designs and APIs.
+- [ ] Responsive Persian RTL UI, validation/error handling, and integration tests for critical staff workflows.
+
+Derive the exact screen breakdown and staff-role permission matrix from existing backend APIs and approved decisions before implementation. Do not invent roles, permissions, or business workflows.
+
 ## Phase 6 — Commerce and Operations
 
 **Status: Planned**
@@ -137,7 +170,7 @@ Brand direction:
 - [ ] Payment gateway integration.
 - [ ] Shipping and delivery workflows.
 - [ ] Discounts and promotional codes.
-- [ ] Content management and administration workflows.
+- [ ] Additional content-management and operational workflows not covered by the Phase 5.4 React administration panel.
 - [ ] Production deployment, monitoring, backups, and operational hardening.
 
 ## Verification and Repository State
@@ -150,7 +183,7 @@ Brand direction:
 - The real frontend/backend authentication integration test (2026-12-05) verified new-customer OTP registration, session persistence after reload, and logout using the real Django backend and Vite frontend.
 - Frontend commerce integration remains pending: product/catalog/search/cart/wishlist/checkout/order pages are not yet fully connected to the implemented backend APIs. The frontend customer-address page and production same-origin deployment are also not yet implemented or verified.
 - Geographic 1404 data was imported and verified; do not rerun the import during routine development.
-- Phase 5.2B changes are recorded in PR #4 and merged into `main` only after the merge operation is confirmed.
+- Phase 5.2B changes were merged through PR #4 into `main`; confirmed merge commit: `f393c8f29a38860ad7aec2baec81e3f10edeeb0d` (`feat(commerce): complete Phase 5.2B checkout and payments`).
 
 ## Project Safety Rules
 
@@ -438,11 +471,12 @@ The agreed high-level sequence is:
 4. Design pricing, discounts, and inventory.
 5. Design Collections, search, and filtering.
 6. Implement public catalog APIs.
-7. Implement administration APIs and the React store-management interface.
+7. Implement and verify administration APIs required by the dedicated React administration panel.
 8. Design and implement cart and wishlist.
 9. Design and implement orders, inventory reservation, and immutable snapshots.
 10. Implement ratings and reviews.
-11. Connect the existing React storefront pages to real APIs and perform end-to-end integration tests.
+11. Connect the existing React storefront pages to real APIs and perform end-to-end integration tests (Phase 5.3).
+12. Build and verify the dedicated React administration panel against the approved APIs and permission rules (Phase 5.4).
 
 The existing account, OTP, address, and geographic foundations are not to be rewritten as part of Store Core. Store Core is the next domain expansion, not a rewrite of completed foundations.
 
@@ -602,7 +636,7 @@ All controls in this section are **Approved — Design Only** unless independent
 
 ## Master Phase Roadmap and Approval Status
 
-Last reviewed: 2026-12-06
+Last reviewed: 2026-12-07
 
 This is the authoritative phase-level status summary. A phase appearing in a roadmap does not by itself mean that its full scope or implementation has been approved.
 
@@ -639,7 +673,7 @@ Do not ask again about already-approved OTP parameters or change the authenticat
 
 Scope: Province/City reference models and versioned source provenance; provinces (source DivisionType 1) and independent cities (type 5), excluding urban areas (type 7); source identifiers retained as strings and MEDISA primary keys independent; legitimate duplicate city names preserved; read-only dry-run, validation and atomic/idempotent import design; public province/city APIs; customer address CRUD and set-default APIs; ownership and permission checks; normalization; province/city consistency; concurrency safeguards; province derived through City.
 
-**Guarded / not authorized:** applying addresses.0002_replace_address_line_with_district_and_street to the primary database requires separate data review and explicit approval. Any production migration or repeat geographic import also requires explicit approval. Do not rerun imports during routine development.
+**Guarded database action — pending:** review existing address data for compatibility with the district/street fields, then apply `addresses.0002_replace_address_line_with_district_and_street` to the primary database only after that review and explicit approval. This migration is a required schema-alignment gate before the updated address model is used against the primary database in production; it is not a prerequisite for isolated frontend development/tests. Do not apply it as part of routine development. Any other production migration or repeat geographic import also requires explicit approval. Do not rerun imports during routine development.
 
 **Requires Evidence Reconciliation:** the earlier Phase 3 checklist says the 1404 dataset was imported and verified (31 provinces / 1,481 cities), while a later discussion records a read-only dry-run with no writes. Reconcile this against repository and database evidence before making an operational claim. Neither statement authorizes an import. Preserve medisa_db.
 
@@ -655,7 +689,7 @@ Brand decisions: tagline «استایل تو، امضای تو»; women’s audi
 
 ### Phase 5 — Store Core
 
-**Status: In Progress — Phase 5.1 catalog foundation implemented and under final review. Subsequent packages require separate approval.**
+**Status: Backend Store Core implemented through Phase 5.2B and merged into `main`; frontend integration and React administration execution packages remain planned.**
 
 The approved design is detailed in “Consolidated Decision Register — Recent MEDISA Design Discussions”, sections A, B and F. It includes:
 - Multi-brand retail model; scarves as the core category, with hats, bags and accessories.
@@ -675,7 +709,7 @@ The Store Core sequence is recorded in section F. Existing account, OTP, address
 
 #### Phase 5.1 — Catalog foundation
 
-**Status: Implemented — Final review in progress.**
+**Status: Implemented and tested; production database migrations remain unapplied pending their separate review/approval gates.**
 
 Implemented scope includes catalog models, multi-category product relationships, collections, dynamic attributes, product and variant media separation, global primary-media integrity, admin integration, and database migration definitions.
 
@@ -687,19 +721,31 @@ Verification reported:
 
 **Database status:** This execution did not apply catalog migrations; the primary `medisa_db` database was not queried. Catalog migration definitions through 0005 are present.
 
-**Remaining:** Final migration and code review, documentation reconciliation, and explicit approval before any production database migration.
+**Database boundary:** Catalog migration definitions exist and were reviewed/tested in the development workflow; this does not mean they have been applied to the primary `medisa_db`. Any production migration still requires a separate review and explicit approval.
 
 **Open / not approved:** variant-specific pricing precedence if future promotion rules are introduced; detailed variant-combination administration behavior; production media delivery details; related-product selection rules; fulfillment state transitions. Order and payment transition guards are implemented in Phase 5.2B. Discounts/coupons are excluded from v1. Guest cart and wishlist policies, product-to-category cardinality, and method-specific reservation windows have been decided in the Word record and are no longer open. See sections A, B and H.
 
 #### Phase 5.2B — Orders, reservations, payments, and checkout
 
-**Status: Implemented on a feature branch; isolated test verification and human-reviewed migration deployment remain pending.**
+**Status: Completed — merged into `main`, implemented and verified.**
 
 Implemented backend scope: customer and guest variant carts; server-priced checkout from the cart; address, product, variant, attribute, brand, and image snapshots; one-warehouse fulfillment selection; order and payment-attempt history; per-order-item inventory reservations; expiry worker command; online gateway adapter contract and idempotent verified callback handling; card-to-card receipt submission and permissioned review; COD confirmation and partial collection; cancellation and audit events. Checkout does not reserve stock until order creation. Discounts and coupons are excluded from v1. Session authentication and CSRF remain the customer API contract; the signed provider callback is the only unauthenticated payment endpoint.
 
-The approved reservation windows remain online 15 minutes, card-to-card 2 hours, and COD 30 minutes. Each reservation stores its expiry; the manager-editable policy rows are seeded at those defaults. PostgreSQL migrations add an order-number sequence, deferred order/item/payment integrity checks, and immutable snapshot and ledger guards. No migration has been applied to any database as part of this implementation.
+The approved reservation windows remain online 15 minutes, card-to-card 2 hours, and COD 30 minutes. Each reservation stores its expiry; the manager-editable policy rows are seeded at those defaults. PostgreSQL migrations add an order-number sequence, deferred order/item/payment integrity checks, and immutable snapshot and ledger guards. The implementation was merged through PR #4 into `main` (merge commit `f393c8f29a38860ad7aec2baec81e3f10edeeb0d`). The full isolated backend suite passed: 520 tests on 2026-12-07 (96.787 seconds), with the focused Orders suite also passing 12 tests. Tests used `manage_isolated_tests.py` and isolated `test_medisa_db`; primary `medisa_db` was not used and no production migration was applied.
 
-**Open integration limit:** a gateway adapter interface is present, but no provider is selected or configured. Online checkout therefore creates the order and reservation but returns a service-unavailable response until an adapter is configured; the reservation then expires normally. Shipping/tax pricing and delivery/fulfillment transitions remain outside this package; v1 order totals currently use the server-calculated item subtotal with zero shipping and tax. The protected `addresses.0002_replace_address_line_with_district_and_street` migration remains outside the migration plan and must stay unapplied.
+**Open integration limit:** a gateway adapter interface is present, but no provider is selected or configured. Online checkout therefore creates the order and reservation but returns a service-unavailable response until an adapter is configured; the reservation then expires normally. Shipping/tax pricing and delivery/fulfillment transitions remain outside this package; v1 order totals currently use the server-calculated item subtotal with zero shipping and tax. The protected `addresses.0002_replace_address_line_with_district_and_street` migration is a separate guarded database-maintenance item recorded under Phase 3; it is not a Phase 5.2B migration and remains unapplied pending data review and explicit approval.
+
+#### Phase 5.3 — React Storefront Commerce Integration
+
+**Status: Planned — execution package recorded; implementation not yet started/verified.**
+
+Connect the existing customer-facing React pages to the implemented catalog, cart, wishlist, address, checkout, order, and payment APIs. Complete the customer address page, Persian RTL loading/error/empty states, and isolated end-to-end purchase-flow verification. This work does not include a redesign of the completed authentication foundation.
+
+#### Phase 5.4 — Dedicated React Administration Panel
+
+**Status: Planned — execution package recorded; implementation not yet started/verified.**
+
+Build the dedicated staff-facing React administration interface backed by authenticated DRF administration APIs. Scope includes role-aware navigation and permissions, dashboard, catalog/product/variant/media management, categories/brands/collections/attributes, inventory and warehouse operations, order/payment workflows, customer/address lookup, review moderation, and role-scoped reporting/audit visibility where supported by approved designs. Django Admin remains a technical/support tool and does not satisfy this deliverable. Inspect existing APIs and permission rules before implementation; do not invent roles or business workflows.
 
 ### Phase 6 — Commerce and Operations
 
