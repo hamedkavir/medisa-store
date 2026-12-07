@@ -107,14 +107,28 @@ Brand direction:
 
 ## Phase 5 — Store Core
 
-**Status: Planned — store-domain backend APIs. Frontend page UIs exist for Home, Catalog, Search, Product, Cart, Wishlist, Checkout, and Account, but they are not yet connected to real product/cart/wishlist/checkout/order data.**
+**Status: Backend implementation completed through Phase 5.2B and verified by the full backend test suite. Frontend page UIs exist, but product/catalog/cart/checkout/order workflows are not yet fully integrated with these APIs.**
 
-- [ ] Product catalog and categories.
-- [ ] Product attributes, variants, and inventory.
-- [ ] Search, filtering, and sorting.
-- [ ] Shopping cart.
-- [ ] Checkout and order creation/history.
-- [ ] Immutable delivery-address snapshot at final order submission.
+### Phase 5.1 — Product Catalog
+
+- [x] Product and category domain, brands, collections, configurable attributes, variants, pricing, and product/variant media.
+- [x] Catalog integrity constraints and PostgreSQL enforcement for cross-table primary product media.
+
+### Phase 5.2A — Inventory
+
+- [x] Multi-warehouse inventory balances, immutable stock movement ledger, stock adjustments, and condition tracking.
+- [x] Inventory reservations, warehouse transfers, partial receipts, and shortage reconciliation.
+- [x] Database integrity safeguards and isolated concurrency/integrity tests.
+
+### Phase 5.2B — Cart, Checkout, Orders, and Payments
+
+- [x] Customer and guest carts, cart merging, server-side price calculation, and idempotent checkout.
+- [x] Order creation with immutable product, variant, and delivery-address snapshots.
+- [x] Single-warehouse order allocation and concurrency-safe inventory reservations with expiry and release handling.
+- [x] Online payment adapter/callback workflow, card-to-card receipt submission and review, and COD confirmation/collection workflows.
+- [x] Payment/order event history, PostgreSQL integrity guards, staff administration, and isolated service/API tests.
+
+**Current boundary:** Shipping charges, taxes, discounts/promotions, fulfillment/delivery workflows, and a production-selected/configured online payment provider remain outside this completed scope. Frontend commerce API integration also remains pending.
 
 ## Phase 6 — Commerce and Operations
 
@@ -128,16 +142,15 @@ Brand direction:
 
 ## Verification and Repository State
 
-- Latest recorded full backend test run: **323 tests passed** using the isolated test runner and the separate `test_medisa_db` database.
-- Latest recorded real frontend/backend auth integration test (2026-12-05): successful new-customer OTP registration, session persistence after reload, and logout using the real Django backend and real Vite frontend; no mock or fetch stub was used.
-- Staff/superuser OTP customer login remains intentionally denied. An earlier failed test was caused by using a staff/superuser number; the challenge was consumed and login was rejected by design, not by an OTP defect.
-- Migration consistency check: `makemigrations --check --dry-run` reported no changes at the latest recorded verification.
-- Existing primary database `medisa_db` must be preserved; tests run against the separate test database.
+- Full backend suite for Phase 5.2B: **520 tests passed** on 2026-12-07 using `manage_isolated_tests.py test --keepdb` against the existing isolated `test_medisa_db` database; runtime 96.787 seconds.
+- The focused Orders suite also passed: **12 tests passed** after the final Phase 5.2B fixes.
+- Django system checks reported no issues during the full run. Geographic import dry-run tests emitted expected read-only warnings and completed successfully.
+- The test database was preserved. No tests were run against the primary database `medisa_db`, and no production migration was applied as part of Phase 5.2B verification.
+- Existing guarded migration `addresses.0002_replace_address_line_with_district_and_street` remains intentionally unapplied pending its separate data review and approval.
+- The real frontend/backend authentication integration test (2026-12-05) verified new-customer OTP registration, session persistence after reload, and logout using the real Django backend and Vite frontend.
+- Frontend commerce integration remains pending: product/catalog/search/cart/wishlist/checkout/order pages are not yet fully connected to the implemented backend APIs. The frontend customer-address page and production same-origin deployment are also not yet implemented or verified.
 - Geographic 1404 data was imported and verified; do not rerun the import during routine development.
-- Latest `main` commit: `492bedd` — `docs: clarify Task 10 design history versus as-built contract`.
-- Frontend is implemented; product/catalog/search/cart/wishlist/checkout/order backend integration remains pending. The frontend customer-address page and production same-origin deployment are not yet implemented or verified.
-- Frontend/auth implementation and these documentation updates are currently uncommitted in the active worktree.
-- Current project worktree may contain local, untracked user files; do not delete or stage them as part of unrelated tasks.
+- Phase 5.2B changes are recorded in PR #4 and merged into `main` only after the merge operation is confirmed.
 
 ## Project Safety Rules
 
