@@ -24,11 +24,13 @@ from inventory.reservations import expire_order_if_due
 from locations.models import City, Province
 from orders.cart_services import add_cart_item, get_customer_cart, set_cart_item_quantity
 from orders.models import CartItem, Order
+from orders.serializers import OrderSerializer
 from orders.services import cancel_order, create_checkout_order
-from payments.gateways import VerifiedCallback
-from payments.models import Payment
+from payments.gateways import GatewayUnavailable, VerifiedCallback
+from payments.models import Payment, PaymentEvent
 from payments.services import (
     confirm_cod_order,
+    create_payment_retry,
     initiate_online_payment,
     process_gateway_callback,
     record_cod_collection,
@@ -245,6 +247,123 @@ class CommerceFlowTests(TransactionTestCase):
         order.refresh_from_db()
         self.assertEqual(order.status, Order.Status.CONFIRMED)
         self.assertEqual(order.items.get().reservation.status, InventoryReservation.Status.SECURED)
+        with self.assertRaises(ValidationError):
+            create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=uuid.uuid4())
+
+    def test_online_gateway_timeout_retries_same_attempt_idempotently(self):
+        self.add_line()
+        order, payment, _ = self.checkout()
+
+        class TimeoutGateway:
+            def start_payment(self, **kwargs):
+                raise TimeoutError("provider timeout")
+
+        with patch("payments.services.get_gateway", return_value=TimeoutGateway()):
+            with self.assertRaises(GatewayUnavailable):
+                initiate_online_payment(payment.pk)
+
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.INITIATED)
+        self.assertEqual(payment.redirect_url, "")
+        self.assertTrue(OrderSerializer(order).data["payments"][0]["can_retry"])
+
+        retry_key = uuid.uuid4()
+
+        class RecoveredGateway:
+            calls = 0
+
+            def start_payment(self, **kwargs):
+                self.calls += 1
+                return {"gateway": "fake", "redirect_url": "https://pay.example/recovered", "transaction_id": "tx-recovered"}
+
+        gateway = RecoveredGateway()
+        with patch("payments.services.get_gateway", return_value=gateway):
+            retry = create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=retry_key)
+            repeated = create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=retry_key)
+            self.assertEqual(retry.pk, payment.pk)
+            self.assertEqual(repeated.pk, payment.pk)
+            recovered = initiate_online_payment(retry.pk)
+
+        self.assertEqual(gateway.calls, 1)
+        self.assertEqual(Payment.objects.filter(order=order).count(), 1)
+        self.assertEqual(recovered.redirect_url, "https://pay.example/recovered")
+        self.assertFalse(OrderSerializer(order).data["payments"][0]["can_retry"])
+        self.assertEqual(
+            PaymentEvent.objects.filter(
+                payment=payment,
+                outcome="retry_requested",
+                idempotency_key=uuid.uuid5(order.pk, f"payment-retry:{retry_key}"),
+            ).count(),
+            1,
+        )
+
+    def test_online_retry_does_not_restart_valid_redirect_or_successful_payment(self):
+        self.add_line()
+        order, payment, _ = self.checkout()
+
+        class Gateway:
+            calls = 0
+
+            def start_payment(self, **kwargs):
+                self.calls += 1
+                return {"gateway": "fake", "redirect_url": "https://pay.example/ready", "transaction_id": "tx-ready"}
+
+            def verify_callback(self, payload):
+                return VerifiedCallback(
+                    payment_id=str(payment.pk), event_id="evt-ready", transaction_id="tx-ready",
+                    amount_toman=payment.amount_toman, succeeded=True,
+                )
+
+        gateway = Gateway()
+        with patch("payments.services.get_gateway", return_value=gateway):
+            initiate_online_payment(payment.pk)
+            retry = create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=uuid.uuid4())
+            self.assertEqual(retry.pk, payment.pk)
+            self.assertEqual(initiate_online_payment(payment.pk).redirect_url, "https://pay.example/ready")
+            self.assertEqual(gateway.calls, 1)
+            process_gateway_callback({"opaque": "provider-data"})
+
+        self.assertEqual(Payment.objects.filter(order=order).count(), 1)
+        self.assertFalse(OrderSerializer(order).data["payments"][0]["can_retry"])
+        with self.assertRaises(ValidationError):
+            create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=uuid.uuid4())
+
+    def test_terminal_payment_retry_key_does_not_create_another_attempt(self):
+        self.add_line()
+        order, first_payment, _ = self.checkout()
+
+        class FailedGateway:
+            def __init__(self, payment, suffix):
+                self.payment = payment
+                self.suffix = suffix
+
+            def start_payment(self, **kwargs):
+                return {"gateway": "fake", "redirect_url": f"https://pay.example/{self.suffix}", "transaction_id": f"tx-{self.suffix}"}
+
+            def verify_callback(self, payload):
+                return VerifiedCallback(
+                    payment_id=str(self.payment.pk), event_id=f"evt-{self.suffix}",
+                    transaction_id=f"tx-{self.suffix}", amount_toman=self.payment.amount_toman,
+                    succeeded=False,
+                )
+
+        with patch("payments.services.get_gateway", return_value=FailedGateway(first_payment, "first")):
+            initiate_online_payment(first_payment.pk)
+            process_gateway_callback({"opaque": "first"})
+
+        retry_key = uuid.uuid4()
+        second_payment = create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=retry_key)
+        with patch("payments.services.get_gateway", return_value=FailedGateway(second_payment, "second")):
+            initiate_online_payment(second_payment.pk)
+            process_gateway_callback({"opaque": "second"})
+
+        repeated = create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=retry_key)
+        self.assertEqual(repeated.pk, second_payment.pk)
+        with patch("payments.services.get_gateway") as gateway_factory:
+            with self.assertRaises(ValidationError):
+                initiate_online_payment(repeated.pk)
+        gateway_factory.assert_not_called()
+        self.assertEqual(Payment.objects.filter(order=order).count(), 2)
 
     def test_late_success_callback_after_reservation_expiry_is_ignored(self):
         self.add_line()

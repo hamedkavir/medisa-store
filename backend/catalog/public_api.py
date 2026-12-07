@@ -6,7 +6,7 @@ from rest_framework import serializers
 from rest_framework.generics import ListAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
 
-from catalog.models import Attribute, Brand, Category, Collection, Product, ProductAttributeValue, ProductVariant, VariantAttributeValue
+from catalog.models import Attribute, AttributeOption, Brand, Category, Collection, Product, ProductAttributeValue, ProductVariant, VariantAttributeValue
 from inventory.models import InventoryBalance
 
 
@@ -18,8 +18,7 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ("id", "slug", "name", "description", "parent", "position", "filter_attributes")
 
     def get_filter_attributes(self, obj):
-        attributes = obj.attributes.filter(is_filterable=True).prefetch_related("options")
-        return [{"slug": item.slug, "name": item.name, "data_type": item.data_type, "options": [option.value for option in item.options.filter(is_active=True)]} for item in attributes]
+        return [{"slug": item.slug, "name": item.name, "data_type": item.data_type, "options": [option.value for option in item.options.all()]} for item in obj.attributes.all()]
 
 
 class BrandSerializer(serializers.ModelSerializer):
@@ -94,7 +93,7 @@ class PublicProductSerializer(serializers.ModelSerializer):
 
     def get_specifications(self, obj):
         rows = []
-        for value in obj.attribute_values.select_related("attribute", "option"):
+        for value in obj.attribute_values.all():
             val = value.option.value if value.option_id else next((getattr(value, f) for f in ("text_value", "integer_value", "decimal_value", "boolean_value") if getattr(value, f) is not None), None)
             if val is not None and value.attribute.is_displayable:
                 rows.append({"label": value.attribute.name, "value": str(val)})
@@ -102,12 +101,23 @@ class PublicProductSerializer(serializers.ModelSerializer):
 
 
 def product_queryset():
-    balance = InventoryBalance.objects.filter(product_variant__product_id=OuterRef("pk"), warehouse__is_active=True, sellable_quantity__gt=F("reserved_quantity"))
+    filterable_attributes = Attribute.objects.filter(is_filterable=True).prefetch_related(
+        Prefetch("options", queryset=AttributeOption.objects.filter(is_active=True))
+    )
+    categories = Category.objects.filter(is_active=True).prefetch_related(
+        Prefetch("attributes", queryset=filterable_attributes)
+    )
+    balance = InventoryBalance.objects.filter(
+        product_variant__product_id=OuterRef("pk"),
+        product_variant__is_active=True,
+        warehouse__is_active=True,
+        sellable_quantity__gt=F("reserved_quantity"),
+    )
     return Product.objects.filter(is_active=True, is_published=True, variants__is_active=True).annotate(
         _price=Min(Coalesce("variants__price_override_toman", F("base_price_toman"))),
         _in_stock=Exists(balance),
     ).distinct().select_related("brand").prefetch_related(
-        "categories", "media", "attribute_values__attribute", "attribute_values__option",
+        Prefetch("categories", queryset=categories), "media", "attribute_values__attribute", "attribute_values__option",
         Prefetch("variants", queryset=ProductVariant.objects.filter(is_active=True).select_related("product").prefetch_related("media", "inventory_balances__warehouse")),
     ).prefetch_related(
         "primary_media__product_media", "primary_media__variant_media",
@@ -120,7 +130,12 @@ class PublicCategoryList(ListAPIView):
     pagination_class = None
 
     def get_queryset(self):
-        return Category.objects.filter(is_active=True).select_related("parent").prefetch_related("attributes__options")
+        filterable_attributes = Attribute.objects.filter(is_filterable=True).prefetch_related(
+            Prefetch("options", queryset=AttributeOption.objects.filter(is_active=True))
+        )
+        return Category.objects.filter(is_active=True).select_related("parent").prefetch_related(
+            Prefetch("attributes", queryset=filterable_attributes)
+        )
 
 
 class PublicBrandList(ListAPIView):

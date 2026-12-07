@@ -14,6 +14,7 @@ def _token_hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+@transaction.atomic
 def get_wishlist(*, user=None, guest_token=None, create=True):
     if user is not None and user.is_authenticated:
         if not is_active_customer(user):

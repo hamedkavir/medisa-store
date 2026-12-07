@@ -1,13 +1,18 @@
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+from django.db import close_old_connections
+from django.test import TransactionTestCase
 from rest_framework.test import APIClient
 
 from catalog.models import Category, create_product
 from orders.cart_services import create_guest_cart
 from wishlists.models import Wishlist, WishlistItem
+from wishlists.services import merge_wishlist
 
 
-class WishlistApiTests(TestCase):
+class WishlistApiTests(TransactionTestCase):
     def setUp(self):
         self.client = APIClient()
         self.category = Category.objects.create(name="اکسسوری", slug="accessories-wishlist")
@@ -32,6 +37,40 @@ class WishlistApiTests(TestCase):
         self.client.force_authenticate(user=user)
         response = self.client.post("/api/v1/wishlist/merge/", {}, format="json")
         self.assertEqual(response.status_code, 200)
+        repeated = self.client.post("/api/v1/wishlist/merge/", {}, format="json")
+        self.assertEqual(repeated.status_code, 200)
+        self.assertEqual(WishlistItem.objects.filter(wishlist__customer=user, product=self.product).count(), 1)
+        self.assertFalse(Wishlist.objects.filter(guest_token_hash__isnull=False).exists())
+
+    def test_authenticated_read_with_guest_token_is_transaction_safe(self):
+        self.client.post("/api/v1/wishlist/", {"product_id": str(self.product.pk)}, format="json")
+        user = get_user_model().objects.create_user(phone_number="+989121234566", is_active=True)
+        self.client.force_authenticate(user=user)
+
+        response = self.client.get("/api/v1/wishlist/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["items"][0]["product"]["slug"], self.product.slug)
+        self.assertFalse(Wishlist.objects.filter(guest_token_hash__isnull=False).exists())
+
+    def test_concurrent_guest_merges_are_safe_and_do_not_duplicate_items(self):
+        self.client.post("/api/v1/wishlist/", {"product_id": str(self.product.pk)}, format="json")
+        user = get_user_model().objects.create_user(phone_number="+989121234565", is_active=True)
+        barrier = Barrier(2)
+
+        def merge():
+            close_old_connections()
+            try:
+                customer = get_user_model().objects.get(pk=user.pk)
+                barrier.wait(timeout=10)
+                return merge_wishlist(user=customer, guest_token=self.token).pk
+            finally:
+                close_old_connections()
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = [future.result(timeout=20) for future in (pool.submit(merge), pool.submit(merge))]
+
+        self.assertEqual(results[0], results[1])
         self.assertEqual(WishlistItem.objects.filter(wishlist__customer=user, product=self.product).count(), 1)
         self.assertFalse(Wishlist.objects.filter(guest_token_hash__isnull=False).exists())
 

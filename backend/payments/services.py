@@ -22,9 +22,16 @@ def _event(payment, event_type, key, **kwargs):
     return PaymentEvent.objects.create(payment=payment, event_type=event_type, idempotency_key=key, **kwargs)
 
 
+def _has_usable_redirect(url):
+    try:
+        parsed = urlsplit(url or "")
+    except ValueError:
+        return False
+    return parsed.scheme == "https" and bool(parsed.netloc)
+
+
 def initiate_online_payment(payment_id):
     """Claim an attempt transactionally; perform provider I/O after releasing DB locks."""
-    gateway = get_gateway()
     expired_order = None
     with transaction.atomic():
         order_id = Payment.objects.filter(pk=payment_id).values_list("order_id", flat=True).first()
@@ -38,7 +45,7 @@ def initiate_online_payment(payment_id):
             expired_order = order
         elif order.payment_method != Order.PaymentMethod.ONLINE or order.status != Order.Status.PLACED:
             raise ValidationError("این سفارش برای شروع پرداخت آنلاین آماده نیست.")
-        elif payment.status == Payment.Status.INITIATED and payment.redirect_url:
+        elif payment.status == Payment.Status.INITIATED and _has_usable_redirect(payment.redirect_url):
             return payment
         elif payment.status not in (Payment.Status.PENDING, Payment.Status.INITIATED):
             raise ValidationError("تلاش پرداخت در وضعیت قابل شروع نیست.")
@@ -49,6 +56,7 @@ def initiate_online_payment(payment_id):
     if expired_order:
         raise ValidationError("مهلت رزرو موجودی به پایان رسیده است.")
 
+    gateway = get_gateway()
     try:
         result = gateway.start_payment(payment=payment, idempotency_key=str(payment.pk))
     except Exception as error:
@@ -56,8 +64,7 @@ def initiate_online_payment(payment_id):
     required = {"gateway", "redirect_url"}
     if not isinstance(result, dict) or not required.issubset(result):
         raise GatewayUnavailable("Gateway returned an invalid initiation response.")
-    redirect_url = urlsplit(result.get("redirect_url", ""))
-    if redirect_url.scheme != "https" or not redirect_url.netloc:
+    if not _has_usable_redirect(result.get("redirect_url")):
         raise GatewayUnavailable("Gateway returned an unsafe redirect URL.")
     with transaction.atomic():
         current = Payment.objects.select_for_update().get(pk=payment.pk)
@@ -129,16 +136,39 @@ def process_gateway_callback(payload):
 
 @transaction.atomic
 def create_payment_retry(*, order_id, customer, idempotency_key):
+    if not isinstance(idempotency_key, uuid.UUID):
+        raise ValidationError("کلید Idempotency باید UUID معتبر باشد.")
     order = _lock_order(order_id)
     if order.customer_id != customer.pk or order.payment_method != Order.PaymentMethod.ONLINE:
         raise ValidationError("این سفارش پرداخت آنلاین قابل شروع مجدد ندارد.")
     if order.status != Order.Status.PLACED:
         raise ValidationError("وضعیت سفارش اجازه تلاش مجدد پرداخت نمی‌دهد.")
-    if order.payments.filter(status__in=(Payment.Status.PENDING, Payment.Status.INITIATED, Payment.Status.PENDING_REVIEW)).exists():
-        raise ValidationError("یک تلاش پرداخت هنوز باز است.")
+    request_event_key = uuid.uuid5(order.pk, f"payment-retry:{idempotency_key}")
+    prior_request = PaymentEvent.objects.select_related("payment").filter(idempotency_key=request_event_key).first()
+    if prior_request:
+        if prior_request.payment.order_id != order.pk or prior_request.outcome != "retry_requested":
+            raise ValidationError("این کلید قبلاً برای درخواست دیگری استفاده شده است.")
+        return prior_request.payment
+
     existing = order.payments.filter(idempotency_key=idempotency_key).first()
     if existing:
         return existing
+
+    open_attempt = order.payments.select_for_update().filter(
+        status__in=(Payment.Status.PENDING, Payment.Status.INITIATED, Payment.Status.PENDING_REVIEW)
+    ).order_by("-attempt_number").first()
+    if open_attempt:
+        if open_attempt.status == Payment.Status.PENDING_REVIEW:
+            raise ValidationError("یک رسید پرداخت هنوز در انتظار بررسی است.")
+        _event(
+            open_attempt,
+            PaymentEvent.EventType.INITIATED,
+            request_event_key,
+            outcome="retry_requested",
+            actor=customer,
+        )
+        return open_attempt
+
     attempt = (order.payments.order_by("-attempt_number").values_list("attempt_number", flat=True).first() or 0) + 1
     payment = Payment.objects.create(order=order, attempt_number=attempt, amount_toman=order.total_toman, status=Payment.Status.PENDING, idempotency_key=idempotency_key)
     _event(payment, PaymentEvent.EventType.CREATED, uuid.uuid5(payment.pk, "created"), actor=customer)
