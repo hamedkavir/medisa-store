@@ -1,4 +1,5 @@
 import uuid
+from datetime import timedelta
 from urllib.parse import urlsplit
 
 from django.core.exceptions import ValidationError
@@ -7,7 +8,14 @@ from django.utils import timezone
 
 from inventory.reservations import expire_order_if_due, secure_order_reservations
 from orders.models import Order, OrderEvent
-from payments.gateways import GatewayUnavailable, VerifiedCallback, get_gateway
+from payments.gateways import (
+    DefiniteGatewayInitiationFailure,
+    GatewayInitiationInProgress,
+    GatewayInitiationUnknown,
+    GatewayUnavailable,
+    VerifiedCallback,
+    get_gateway,
+)
 from payments.models import CODCollection, CardTransferSubmission, Payment, PaymentEvent
 
 
@@ -33,6 +41,7 @@ def _has_usable_redirect(url):
 def initiate_online_payment(payment_id):
     """Claim an attempt transactionally; perform provider I/O after releasing DB locks."""
     expired_order = None
+    initiation_error = None
     with transaction.atomic():
         order_id = Payment.objects.filter(pk=payment_id).values_list("order_id", flat=True).first()
         if order_id is None:
@@ -47,32 +56,79 @@ def initiate_online_payment(payment_id):
             raise ValidationError("این سفارش برای شروع پرداخت آنلاین آماده نیست.")
         elif payment.status == Payment.Status.INITIATED and _has_usable_redirect(payment.redirect_url):
             return payment
-        elif payment.status not in (Payment.Status.PENDING, Payment.Status.INITIATED):
-            raise ValidationError("تلاش پرداخت در وضعیت قابل شروع نیست.")
-        elif payment.status == Payment.Status.PENDING:
-            payment.status = Payment.Status.INITIATED
+        elif payment.status == Payment.Status.INITIATING:
+            if payment.initiation_started_at and payment.initiation_started_at <= timezone.now() - timedelta(minutes=2):
+                payment.status = Payment.Status.INITIATION_UNKNOWN
+                payment.save(update_fields=("status", "updated_at"))
+                _event(payment, PaymentEvent.EventType.INITIATION_UNKNOWN, uuid.uuid5(payment.pk, "initiation-unknown"), outcome="abandoned_claim")
+                initiation_error = GatewayInitiationUnknown("درخواست اتصال به درگاه نیمه‌تمام مانده و باید دستی بررسی شود.")
+            else:
+                initiation_error = GatewayInitiationInProgress("درخواست اتصال به درگاه در حال انجام است.")
+        elif payment.status == Payment.Status.INITIATED:
+            payment.status = Payment.Status.INITIATION_UNKNOWN
             payment.save(update_fields=("status", "updated_at"))
-            _event(payment, PaymentEvent.EventType.INITIATED, uuid.uuid5(payment.pk, "initiated"))
+            _event(payment, PaymentEvent.EventType.INITIATION_UNKNOWN, uuid.uuid5(payment.pk, "legacy-initiation-unknown"), outcome="missing_redirect_txn")
+            initiation_error = GatewayInitiationUnknown("اطلاعات بازگشت درگاه موجود نیست؛ درخواست مجدد امن نیست.")
+        elif payment.status == Payment.Status.INITIATION_UNKNOWN:
+            initiation_error = GatewayInitiationUnknown("نتیجه اتصال به درگاه نامشخص است و تلاش مجدد خودکار مجاز نیست.")
+        elif payment.status != Payment.Status.PENDING:
+            raise ValidationError("تلاش پرداخت در وضعیت قابل شروع نیست.")
+        else:
+            payment.status = Payment.Status.INITIATING
+            payment.initiation_started_at = timezone.now()
+            payment.save(update_fields=("status", "initiation_started_at", "updated_at"))
+            _event(payment, PaymentEvent.EventType.INITIATED, uuid.uuid5(payment.pk, "initiated"), outcome="claimed")
     if expired_order:
         raise ValidationError("مهلت رزرو موجودی به پایان رسیده است.")
+    if initiation_error:
+        raise initiation_error
 
-    gateway = get_gateway()
     try:
-        result = gateway.start_payment(payment=payment, idempotency_key=str(payment.pk))
+        gateway = get_gateway()
+    except GatewayUnavailable:
+        # No adapter was constructed, so no provider request could have been sent.
+        Payment.objects.filter(pk=payment.pk, status=Payment.Status.INITIATING).update(status=Payment.Status.PENDING)
+        raise
+    try:
+        result = gateway.start_payment(payment=payment)
+    except DefiniteGatewayInitiationFailure as error:
+        with transaction.atomic():
+            current = Payment.objects.select_for_update().get(pk=payment.pk)
+            if current.status == Payment.Status.INITIATING:
+                current.status = Payment.Status.PENDING
+                current.save(update_fields=("status", "updated_at"))
+                _event(current, PaymentEvent.EventType.FAILED, uuid.uuid5(payment.pk, "initiation-definite-failure"), outcome="pre_submission_failure", reason=str(error)[:255])
+        raise GatewayUnavailable("درگاه پیش از ارسال درخواست در دسترس نبود؛ تلاش مجدد امن است.") from error
     except Exception as error:
-        raise GatewayUnavailable("Gateway initiation did not complete; retry with the same attempt.") from error
-    required = {"gateway", "redirect_url"}
-    if not isinstance(result, dict) or not required.issubset(result):
-        raise GatewayUnavailable("Gateway returned an invalid initiation response.")
-    if not _has_usable_redirect(result.get("redirect_url")):
-        raise GatewayUnavailable("Gateway returned an unsafe redirect URL.")
+        with transaction.atomic():
+            current = Payment.objects.select_for_update().get(pk=payment.pk)
+            if current.status == Payment.Status.INITIATING:
+                current.status = Payment.Status.INITIATION_UNKNOWN
+                current.save(update_fields=("status", "updated_at"))
+                _event(current, PaymentEvent.EventType.INITIATION_UNKNOWN, uuid.uuid5(payment.pk, "initiation-unknown"), outcome="ambiguous_outcome")
+        raise GatewayInitiationUnknown("نتیجه درخواست درگاه نامشخص است؛ درخواست را دوباره ارسال نکنید.") from error
+    required = {"gateway", "redirect_url", "transaction_id"}
+    if (not isinstance(result, dict) or not required.issubset(result)
+            or not result.get("transaction_id") or len(str(result.get("transaction_id"))) > 160
+            or not result.get("gateway") or len(str(result.get("gateway"))) > 80
+            or not _has_usable_redirect(result.get("redirect_url"))):
+        with transaction.atomic():
+            current = Payment.objects.select_for_update().get(pk=payment.pk)
+            if current.status == Payment.Status.INITIATING:
+                current.status = Payment.Status.INITIATION_UNKNOWN
+                current.save(update_fields=("status", "updated_at"))
+                _event(current, PaymentEvent.EventType.INITIATION_UNKNOWN, uuid.uuid5(payment.pk, "initiation-invalid-response"), outcome="ambiguous_response")
+        raise GatewayInitiationUnknown("پاسخ درگاه مبهم است؛ درخواست را دوباره ارسال نکنید.")
     with transaction.atomic():
         current = Payment.objects.select_for_update().get(pk=payment.pk)
-        if current.status == Payment.Status.INITIATED:
+        if current.status == Payment.Status.INITIATING:
+            current.status = Payment.Status.INITIATED
             current.gateway = result["gateway"]
-            current.gateway_transaction_id = result.get("transaction_id", "")
+            current.gateway_transaction_id = result["transaction_id"]
             current.redirect_url = result["redirect_url"]
-            current.save(update_fields=("gateway", "gateway_transaction_id", "redirect_url", "updated_at"))
+            current.save(update_fields=("status", "gateway", "gateway_transaction_id", "redirect_url", "updated_at"))
+        elif current.status == Payment.Status.INITIATION_UNKNOWN:
+            raise GatewayInitiationUnknown("نتیجه درگاه باید از مسیر تطبیق بررسی شود.")
     return current
 
 
@@ -108,13 +164,29 @@ def process_gateway_callback(payload):
                 raise ValidationError("شناسه تراکنش با پرداخت موفق ثبت‌شده متفاوت است.")
             _event(payment, PaymentEvent.EventType.CALLBACK, event_key, provider_event_id=result.event_id, outcome="duplicate_verified")
             return payment, False
-        if payment.status != Payment.Status.INITIATED:
-            _event(payment, PaymentEvent.EventType.CALLBACK, event_key, provider_event_id=result.event_id, outcome="late_ignored")
-            return payment, False
         if result.amount_toman != payment.amount_toman:
             raise ValidationError("مبلغ تأییدشده درگاه با مبلغ سفارش برابر نیست.")
+        if payment.gateway_transaction_id and payment.gateway_transaction_id != result.transaction_id:
+            raise ValidationError("شناسه تراکنش با تلاش پرداخت برابر نیست.")
+        if payment.status not in (Payment.Status.INITIATED, Payment.Status.INITIATION_UNKNOWN):
+            if result.succeeded and order.status == Order.Status.CANCELLED and result.amount_toman == payment.amount_toman:
+                payment.gateway_transaction_id = result.transaction_id
+                payment.gateway_reference = result.reference
+                payment.verified_at = timezone.now()
+                payment.save(update_fields=("gateway_transaction_id", "gateway_reference", "verified_at", "updated_at"))
+                _event(payment, PaymentEvent.EventType.REFUND_REQUIRED, uuid.uuid5(payment.pk, f"refund-required:{result.event_id}"), provider_event_id=result.event_id, outcome="verified_after_cancel", reason=f"transaction:{result.transaction_id}")
+                return payment, False
+            _event(payment, PaymentEvent.EventType.CALLBACK, event_key, provider_event_id=result.event_id, outcome="late_ignored")
+            return payment, False
         if order.status == Order.Status.CANCELLED:
-            _event(payment, PaymentEvent.EventType.CALLBACK, event_key, provider_event_id=result.event_id, outcome="cancelled_order_ignored")
+            if result.succeeded:
+                payment.gateway_transaction_id = result.transaction_id
+                payment.gateway_reference = result.reference
+                payment.verified_at = timezone.now()
+                payment.save(update_fields=("gateway_transaction_id", "gateway_reference", "verified_at", "updated_at"))
+                _event(payment, PaymentEvent.EventType.REFUND_REQUIRED, uuid.uuid5(payment.pk, f"refund-required:{result.event_id}"), provider_event_id=result.event_id, outcome="verified_after_cancel", reason=f"transaction:{result.transaction_id}")
+            else:
+                _event(payment, PaymentEvent.EventType.CALLBACK, event_key, provider_event_id=result.event_id, outcome="cancelled_order_ignored")
             return payment, False
 
         payment.gateway_transaction_id = result.transaction_id
@@ -132,6 +204,59 @@ def process_gateway_callback(payload):
             secure_order_reservations(order.pk, reason="تأیید آنلاین درگاه")
             OrderEvent.objects.create(order=order, event_type="payment_confirmed")
         return payment, True
+
+
+@transaction.atomic
+def resolve_ambiguous_payment_without_transaction(*, payment_id, actor, reason, provider_checked_no_transaction):
+    """Staff may reopen retries only after independently confirming no provider charge exists."""
+    if not actor.has_perm("payments.reconcile_ambiguous_payment"):
+        raise ValidationError("مجوز تطبیق پرداخت را ندارید.")
+    if provider_checked_no_transaction is not True or not reason or not reason.strip():
+        raise ValidationError("تأیید بررسی مستقل درگاه و ثبت علت الزامی است.")
+    hint = Payment.objects.filter(pk=payment_id).values("order_id").first()
+    if hint is None:
+        raise ValidationError("پرداخت پیدا نشد.")
+    order = _lock_order(hint["order_id"])
+    payment = Payment.objects.select_for_update().get(pk=payment_id)
+    if payment.status != Payment.Status.INITIATION_UNKNOWN or order.status != Order.Status.PLACED:
+        raise ValidationError("این پرداخت در وضعیت قابل تطبیق دستی نیست.")
+    if payment.gateway_transaction_id:
+        raise ValidationError("شناسه تراکنش درگاه ثبت شده است؛ ابتدا باید همان تراکنش بررسی شود.")
+    key = uuid.uuid5(payment.pk, "manual-reconciliation-no-transaction")
+    existing = PaymentEvent.objects.filter(idempotency_key=key).first()
+    if existing:
+        return payment, False
+    _event(payment, PaymentEvent.EventType.MANUAL_RECONCILIATION, key, actor=actor, outcome="provider_absent", reason=reason.strip()[:255])
+    payment.status = Payment.Status.FAILED
+    payment.save(update_fields=("status", "updated_at"))
+    return payment, True
+
+
+def mark_abandoned_payment_initiations(*, now=None, batch_size=200):
+    """Convert stale initiation claims to an audited ambiguous state without retrying."""
+    now = now or timezone.now()
+    cutoff = now - timedelta(minutes=2)
+    payment_ids = list(
+        Payment.objects.filter(
+            status=Payment.Status.INITIATING,
+            initiation_started_at__lte=cutoff,
+        ).order_by("initiation_started_at", "pk").values_list("pk", flat=True)[:batch_size]
+    )
+    changed = 0
+    for payment_id in payment_ids:
+        hint = Payment.objects.filter(pk=payment_id).values("order_id").first()
+        if not hint:
+            continue
+        with transaction.atomic():
+            _lock_order(hint["order_id"])
+            payment = Payment.objects.select_for_update().get(pk=payment_id)
+            if payment.status != Payment.Status.INITIATING or not payment.initiation_started_at or payment.initiation_started_at > cutoff:
+                continue
+            payment.status = Payment.Status.INITIATION_UNKNOWN
+            payment.save(update_fields=("status", "updated_at"))
+            _event(payment, PaymentEvent.EventType.INITIATION_UNKNOWN, uuid.uuid5(payment.pk, "initiation-unknown"), outcome="abandoned_claim")
+            changed += 1
+    return changed
 
 
 @transaction.atomic
@@ -155,11 +280,15 @@ def create_payment_retry(*, order_id, customer, idempotency_key):
         return existing
 
     open_attempt = order.payments.select_for_update().filter(
-        status__in=(Payment.Status.PENDING, Payment.Status.INITIATED, Payment.Status.PENDING_REVIEW)
+        status__in=(Payment.Status.PENDING, Payment.Status.INITIATING, Payment.Status.INITIATION_UNKNOWN, Payment.Status.INITIATED, Payment.Status.PENDING_REVIEW)
     ).order_by("-attempt_number").first()
     if open_attempt:
         if open_attempt.status == Payment.Status.PENDING_REVIEW:
             raise ValidationError("یک رسید پرداخت هنوز در انتظار بررسی است.")
+        if open_attempt.status == Payment.Status.INITIATING:
+            raise GatewayInitiationInProgress("درخواست اتصال به درگاه در حال انجام است.")
+        if open_attempt.status == Payment.Status.INITIATION_UNKNOWN:
+            raise GatewayInitiationUnknown("نتیجه اتصال به درگاه نامشخص است؛ تلاش تازه مجاز نیست.")
         _event(
             open_attempt,
             PaymentEvent.EventType.INITIATED,

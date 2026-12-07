@@ -13,7 +13,7 @@ from orders.views import (
     CODCollectionVoidView, CODConfirmView, CardTransferReceiptView,
     CardTransferReviewView, CardTransferSubmissionView, CheckoutView,
     GatewayCallbackView, GuestCartCreateView, OnlinePaymentRetryView,
-    OrderCancelView, OrderDetailView, OrderListView, StaffOrderCancelView,
+    AmbiguousPaymentReconciliationView, OrderCancelView, OrderDetailView, OrderListView, StaffOrderCancelView,
 )
 
 app_name = "api"
@@ -54,5 +54,6 @@ urlpatterns = [
     path("staff/card-transfer-submissions/<uuid:pk>/review/", CardTransferReviewView.as_view(), name="card-transfer-review"),
     path("staff/card-transfer-submissions/<uuid:pk>/receipt/", CardTransferReceiptView.as_view(), name="card-transfer-receipt"),
     path("staff/payments/<uuid:pk>/cod-collections/", CODCollectionView.as_view(), name="cod-collection"),
+    path("staff/payments/<uuid:payment_id>/resolve-no-transaction/", AmbiguousPaymentReconciliationView.as_view(), name="payment-resolve-no-transaction"),
     path("staff/cod-collections/<uuid:pk>/void/", CODCollectionVoidView.as_view(), name="cod-collection-void"),
 ]

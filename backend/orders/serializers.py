@@ -80,7 +80,7 @@ class OrderSerializer(serializers.ModelSerializer):
         except ValueError:
             parsed = None
         usable_redirect = parsed is not None and parsed.scheme == "https" and bool(parsed.netloc)
-        return payment.status in (Payment.Status.PENDING, Payment.Status.INITIATED) and not usable_redirect
+        return payment.status == Payment.Status.PENDING or (payment.status == Payment.Status.INITIATED and usable_redirect)
 
     def get_card_transfer_submissions(self, order):
         return [

@@ -21,6 +21,8 @@ class UUIDModel(models.Model):
 class Payment(UUIDModel):
     class Status(models.TextChoices):
         PENDING = "pending", _("در انتظار پرداخت")
+        INITIATING = "initiating", _("در حال اتصال به درگاه")
+        INITIATION_UNKNOWN = "initiation_unknown", _("نتیجه اتصال نامشخص")
         INITIATED = "initiated", _("ارجاع به درگاه")
         PENDING_REVIEW = "pending_review", _("در انتظار بررسی")
         SUCCEEDED = "succeeded", _("پرداخت‌شده")
@@ -32,12 +34,13 @@ class Payment(UUIDModel):
     order = models.ForeignKey("orders.Order", on_delete=models.PROTECT, related_name="payments")
     attempt_number = models.PositiveSmallIntegerField()
     amount_toman = models.PositiveBigIntegerField()
-    status = models.CharField(max_length=16, choices=Status.choices, default=Status.PENDING)
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.PENDING)
     idempotency_key = models.UUIDField()
     gateway = models.CharField(max_length=80, blank=True)
     gateway_transaction_id = models.CharField(max_length=160, blank=True)
     gateway_reference = models.CharField(max_length=160, blank=True)
     redirect_url = models.URLField(max_length=1000, blank=True)
+    initiation_started_at = models.DateTimeField(null=True, blank=True)
     verified_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -49,8 +52,9 @@ class Payment(UUIDModel):
             models.UniqueConstraint(fields=("order", "idempotency_key"), name="pay_order_idem_uniq"),
             models.UniqueConstraint(fields=("gateway", "gateway_transaction_id"), condition=~Q(gateway_transaction_id=""), name="pay_gateway_txn_uniq"),
             models.CheckConstraint(condition=Q(amount_toman__gte=0), name="pay_amount_nonnegative"),
-            models.CheckConstraint(condition=Q(status__in=("pending", "initiated", "pending_review", "succeeded", "failed", "rejected", "expired", "cancelled")), name="pay_status_valid"),
+            models.CheckConstraint(condition=Q(status__in=("pending", "initiating", "initiation_unknown", "initiated", "pending_review", "succeeded", "failed", "rejected", "expired", "cancelled")), name="pay_status_valid"),
         ]
+        permissions = [("reconcile_ambiguous_payment", "Can resolve an ambiguous gateway initiation after external verification")]
 
     def __str__(self):
         return f"پرداخت {self.order.order_number} ({self.attempt_number})"
@@ -60,6 +64,8 @@ class PaymentEvent(UUIDModel):
     class EventType(models.TextChoices):
         CREATED = "created", _("ایجاد")
         INITIATED = "initiated", _("ارجاع به درگاه")
+        INITIATION_UNKNOWN = "initiation_unknown", _("نتیجه اتصال نامشخص")
+        MANUAL_RECONCILIATION = "manual_reconciliation", _("تطبیق دستی پرداخت")
         CALLBACK = "callback", _("بازگشت درگاه")
         SUCCEEDED = "succeeded", _("پرداخت موفق")
         FAILED = "failed", _("پرداخت ناموفق")

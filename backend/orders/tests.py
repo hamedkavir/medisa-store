@@ -4,7 +4,7 @@ from hashlib import sha256
 from io import BytesIO
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
-from threading import Barrier
+from threading import Barrier, Event
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -26,12 +26,13 @@ from orders.cart_services import add_cart_item, get_customer_cart, set_cart_item
 from orders.models import CartItem, Order
 from orders.serializers import OrderSerializer
 from orders.services import cancel_order, create_checkout_order
-from payments.gateways import GatewayUnavailable, VerifiedCallback
+from payments.gateways import DefiniteGatewayInitiationFailure, GatewayInitiationInProgress, GatewayInitiationUnknown, GatewayUnavailable, VerifiedCallback
 from payments.models import Payment, PaymentEvent
 from payments.services import (
     confirm_cod_order,
     create_payment_retry,
     initiate_online_payment,
+    mark_abandoned_payment_initiations,
     process_gateway_callback,
     record_cod_collection,
     review_card_transfer,
@@ -250,7 +251,7 @@ class CommerceFlowTests(TransactionTestCase):
         with self.assertRaises(ValidationError):
             create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=uuid.uuid4())
 
-    def test_online_gateway_timeout_retries_same_attempt_idempotently(self):
+    def test_online_gateway_timeout_is_ambiguous_and_never_reinitiated(self):
         self.add_line()
         order, payment, _ = self.checkout()
 
@@ -259,43 +260,152 @@ class CommerceFlowTests(TransactionTestCase):
                 raise TimeoutError("provider timeout")
 
         with patch("payments.services.get_gateway", return_value=TimeoutGateway()):
-            with self.assertRaises(GatewayUnavailable):
+            with self.assertRaises(GatewayInitiationUnknown):
                 initiate_online_payment(payment.pk)
 
         payment.refresh_from_db()
-        self.assertEqual(payment.status, Payment.Status.INITIATED)
+        self.assertEqual(payment.status, Payment.Status.INITIATION_UNKNOWN)
         self.assertEqual(payment.redirect_url, "")
-        self.assertTrue(OrderSerializer(order).data["payments"][0]["can_retry"])
+        self.assertFalse(OrderSerializer(order).data["payments"][0]["can_retry"])
 
-        retry_key = uuid.uuid4()
+        with patch("payments.services.get_gateway") as gateway_factory:
+            with self.assertRaises(GatewayInitiationUnknown):
+                create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=uuid.uuid4())
 
-        class RecoveredGateway:
+        gateway_factory.assert_not_called()
+        self.assertEqual(Payment.objects.filter(order=order).count(), 1)
+        self.assertEqual(Payment.objects.get(pk=payment.pk).status, Payment.Status.INITIATION_UNKNOWN)
+
+    def test_concurrent_payment_initiations_call_provider_once(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+        entered = Event()
+        release = Event()
+
+        class BlockingGateway:
             calls = 0
 
             def start_payment(self, **kwargs):
                 self.calls += 1
-                return {"gateway": "fake", "redirect_url": "https://pay.example/recovered", "transaction_id": "tx-recovered"}
+                entered.set()
+                if not release.wait(timeout=10):
+                    raise TimeoutError("test timeout")
+                return {"gateway": "fake", "redirect_url": "https://pay.example/concurrent", "transaction_id": "tx-concurrent"}
 
-        gateway = RecoveredGateway()
+        gateway = BlockingGateway()
+        def start_first():
+            close_old_connections()
+            try:
+                return initiate_online_payment(payment.pk)
+            finally:
+                close_old_connections()
+
         with patch("payments.services.get_gateway", return_value=gateway):
-            retry = create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=retry_key)
-            repeated = create_payment_retry(order_id=order.pk, customer=self.customer, idempotency_key=retry_key)
-            self.assertEqual(retry.pk, payment.pk)
-            self.assertEqual(repeated.pk, payment.pk)
-            recovered = initiate_online_payment(retry.pk)
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                first = pool.submit(start_first)
+                self.assertTrue(entered.wait(timeout=10))
+                with self.assertRaises(GatewayInitiationInProgress):
+                    initiate_online_payment(payment.pk)
+                release.set()
+                self.assertEqual(first.result(timeout=15).status, Payment.Status.INITIATED)
 
         self.assertEqual(gateway.calls, 1)
-        self.assertEqual(Payment.objects.filter(order=order).count(), 1)
-        self.assertEqual(recovered.redirect_url, "https://pay.example/recovered")
-        self.assertFalse(OrderSerializer(order).data["payments"][0]["can_retry"])
-        self.assertEqual(
-            PaymentEvent.objects.filter(
-                payment=payment,
-                outcome="retry_requested",
-                idempotency_key=uuid.uuid5(order.pk, f"payment-retry:{retry_key}"),
-            ).count(),
-            1,
+
+    def test_verified_callback_resolves_ambiguous_payment(self):
+        self.add_line()
+        order, payment, _ = self.checkout()
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                raise TimeoutError("response lost")
+
+            def verify_callback(self, payload):
+                return VerifiedCallback(str(payment.pk), "evt-ambiguous", "tx-known", payment.amount_toman, True)
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            with self.assertRaises(GatewayInitiationUnknown):
+                initiate_online_payment(payment.pk)
+            recovered, changed = process_gateway_callback({"verified-by-adapter": True})
+
+        order.refresh_from_db()
+        self.assertTrue(changed)
+        self.assertEqual(recovered.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(order.status, Order.Status.CONFIRMED)
+
+    def test_definite_pre_submission_failure_returns_to_pending_safely(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                raise DefiniteGatewayInitiationFailure("connection rejected before send")
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            with self.assertRaises(GatewayUnavailable):
+                initiate_online_payment(payment.pk)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(payment.events.filter(outcome="pre_submission_failure").count(), 1)
+
+    def test_unverified_callback_cannot_resolve_unknown_payment(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                raise TimeoutError("response lost")
+
+            def verify_callback(self, payload):
+                raise ValidationError("invalid provider signature")
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            with self.assertRaises(GatewayInitiationUnknown):
+                initiate_online_payment(payment.pk)
+            with self.assertRaises(ValidationError):
+                process_gateway_callback({"untrusted": True})
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.INITIATION_UNKNOWN)
+
+    def test_abandoned_claim_becomes_unknown_and_staff_reconciliation_is_audited(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+        payment.status = Payment.Status.INITIATING
+        payment.initiation_started_at = timezone.now() - timedelta(minutes=3)
+        payment.save(update_fields=("status", "initiation_started_at", "updated_at"))
+        with self.assertRaises(GatewayInitiationUnknown):
+            initiate_online_payment(payment.pk)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.INITIATION_UNKNOWN)
+
+        staff = get_user_model().objects.create_user(phone_number="+989121234571", is_staff=True, is_active=True)
+        staff.user_permissions.add(Permission.objects.get(codename="reconcile_ambiguous_payment", content_type__app_label="payments"))
+        from payments.services import resolve_ambiguous_payment_without_transaction
+        resolved, changed = resolve_ambiguous_payment_without_transaction(
+            payment_id=payment.pk, actor=staff, reason="بررسی پنل پذیرنده", provider_checked_no_transaction=True,
         )
+        self.assertTrue(changed)
+        self.assertEqual(resolved.status, Payment.Status.FAILED)
+        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.MANUAL_RECONCILIATION, outcome="provider_absent").exists())
+
+    def test_expiry_worker_marks_abandoned_payment_claim_unknown(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+        started_at = timezone.now() - timedelta(minutes=3)
+        Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.INITIATING, initiation_started_at=started_at)
+        marked = mark_abandoned_payment_initiations(now=timezone.now())
+        payment.refresh_from_db()
+        self.assertEqual(marked, 1)
+        self.assertEqual(payment.status, Payment.Status.INITIATION_UNKNOWN)
+        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.INITIATION_UNKNOWN, outcome="abandoned_claim").exists())
+
+    def test_postgres_payment_trigger_rejects_unsafe_transition(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+        with self.assertRaises(DatabaseError):
+            with transaction.atomic():
+                Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.SUCCEEDED)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
 
     def test_online_retry_does_not_restart_valid_redirect_or_successful_payment(self):
         self.add_line()
@@ -365,7 +475,7 @@ class CommerceFlowTests(TransactionTestCase):
         gateway_factory.assert_not_called()
         self.assertEqual(Payment.objects.filter(order=order).count(), 2)
 
-    def test_late_success_callback_after_reservation_expiry_is_ignored(self):
+    def test_late_success_callback_after_reservation_expiry_requires_refund(self):
         self.add_line()
         order, payment, _ = self.checkout()
 
@@ -388,8 +498,10 @@ class CommerceFlowTests(TransactionTestCase):
         order.refresh_from_db()
         self.assertFalse(changed)
         self.assertEqual(late.status, Payment.Status.EXPIRED)
+        self.assertEqual(late.gateway_transaction_id, "tx-late")
+        self.assertIsNotNone(late.verified_at)
         self.assertEqual(order.status, Order.Status.CANCELLED)
-        self.assertTrue(payment.events.filter(provider_event_id="evt-late", outcome="late_ignored").exists())
+        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.REFUND_REQUIRED, provider_event_id="evt-late", outcome="verified_after_cancel").exists())
 
     def test_card_transfer_review_is_audited_private_and_does_not_extend_expiry(self):
         self.add_line()

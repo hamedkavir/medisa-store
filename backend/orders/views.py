@@ -25,7 +25,7 @@ from orders.cart_services import (
     remove_cart_item,
     set_cart_item_quantity,
 )
-from payments.gateways import GatewayUnavailable
+from payments.gateways import GatewayInitiationInProgress, GatewayInitiationUnknown, GatewayUnavailable
 from payments.models import CardTransferSubmission, Payment
 from payments.services import (
     confirm_cod_order,
@@ -33,6 +33,7 @@ from payments.services import (
     initiate_online_payment,
     process_gateway_callback,
     record_cod_collection,
+    resolve_ambiguous_payment_without_transaction,
     review_card_transfer,
     submit_card_transfer,
     void_cod_collection,
@@ -194,9 +195,14 @@ class CheckoutView(APIView):
         except DjangoValidationError as error:
             raise _django_error(error) from None
 
-        if order.payment_method == Order.PaymentMethod.ONLINE and payment.status in (Payment.Status.PENDING, Payment.Status.INITIATED) and not payment.redirect_url:
+        if order.payment_method == Order.PaymentMethod.ONLINE and payment.status == Payment.Status.PENDING:
             try:
                 payment = initiate_online_payment(payment.pk)
+            except GatewayInitiationInProgress:
+                return Response({**_order_payload(order, payment, created=created, request=request), "detail": "درخواست پرداخت در حال انجام است."}, status=status.HTTP_202_ACCEPTED)
+            except GatewayInitiationUnknown:
+                payment.refresh_from_db()
+                return Response({**_order_payload(order, payment, created=created, request=request), "detail": "نتیجه پرداخت نامشخص است و نیازمند بررسی است."}, status=status.HTTP_409_CONFLICT)
             except GatewayUnavailable:
                 return Response(
                     {**_order_payload(order, payment, created=created, request=request), "detail": "درگاه پرداخت آنلاین پیکربندی نشده است یا موقتاً در دسترس نیست."},
@@ -204,6 +210,11 @@ class CheckoutView(APIView):
                 )
             except DjangoValidationError as error:
                 raise _django_error(error) from None
+
+        if order.payment_method == Order.PaymentMethod.ONLINE and payment.status == Payment.Status.INITIATING:
+            return Response({**_order_payload(order, payment, created=created, request=request), "detail": "درخواست پرداخت در حال انجام است."}, status=status.HTTP_202_ACCEPTED)
+        if order.payment_method == Order.PaymentMethod.ONLINE and payment.status == Payment.Status.INITIATION_UNKNOWN:
+            return Response({**_order_payload(order, payment, created=created, request=request), "detail": "نتیجه پرداخت نامشخص است و نیازمند بررسی است."}, status=status.HTTP_409_CONFLICT)
 
         return Response(
             _order_payload(order, payment, created=created, request=request),
@@ -261,11 +272,38 @@ class OnlinePaymentRetryView(APIView):
         try:
             payment = create_payment_retry(order_id=pk, customer=request.user, idempotency_key=_idempotency_key(request))
             payment = initiate_online_payment(payment.pk)
+        except GatewayInitiationInProgress:
+            return Response({"status": Payment.Status.INITIATING, "detail": "درخواست پرداخت در حال انجام است."}, status=status.HTTP_202_ACCEPTED)
+        except GatewayInitiationUnknown:
+            return Response({"status": Payment.Status.INITIATION_UNKNOWN, "detail": "نتیجه پرداخت نامشخص است و نیازمند بررسی است."}, status=status.HTTP_409_CONFLICT)
         except GatewayUnavailable:
             return Response({"detail": "درگاه پرداخت آنلاین در دسترس نیست."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except DjangoValidationError as error:
             raise _django_error(error) from None
         return Response({"payment_id": payment.pk, "status": payment.status, "redirect_url": payment.redirect_url})
+
+
+class AmbiguousPaymentReconciliationView(APIView):
+    permission_classes = (IsAuthenticated, IsAdminUser)
+
+    def post(self, request, payment_id):
+        serializer = AmbiguousPaymentReconciliationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            payment, changed = resolve_ambiguous_payment_without_transaction(
+                payment_id=payment_id,
+                actor=request.user,
+                reason=serializer.validated_data["reason"],
+                provider_checked_no_transaction=serializer.validated_data["provider_checked_no_transaction"],
+            )
+        except DjangoValidationError as error:
+            raise _django_error(error) from None
+        return Response({"payment_id": payment.pk, "status": payment.status, "changed": changed})
+
+
+class AmbiguousPaymentReconciliationSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=255, allow_blank=False)
+    provider_checked_no_transaction = serializers.BooleanField()
 
 
 class CancelOrderSerializer(serializers.Serializer):

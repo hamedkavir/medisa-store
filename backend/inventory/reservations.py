@@ -159,7 +159,7 @@ def expire_order_if_due(order_id, *, now=None):
     from orders.models import OrderEvent
     from payments.models import Payment, PaymentEvent
     OrderEvent.objects.create(order=order, event_type="expired", reason=order.cancellation_reason)
-    for payment in order.payments.select_for_update().filter(status__in=(Payment.Status.PENDING, Payment.Status.INITIATED, Payment.Status.PENDING_REVIEW)):
+    for payment in order.payments.select_for_update().filter(status__in=(Payment.Status.PENDING, Payment.Status.INITIATING, Payment.Status.INITIATION_UNKNOWN, Payment.Status.INITIATED, Payment.Status.PENDING_REVIEW)):
         payment.status = Payment.Status.EXPIRED
         payment.save(update_fields=("status", "updated_at"))
         PaymentEvent.objects.create(payment=payment, event_type=PaymentEvent.EventType.EXPIRED, outcome="reservation_expired", idempotency_key=uuid.uuid5(payment.pk, "reservation-expired"))
