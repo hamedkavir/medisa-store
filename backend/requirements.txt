@@ -5,3 +5,4 @@ psycopg[binary]==3.3.9
 python-dotenv==1.2.4
 # IANA time zone data, needed for TIME_ZONE = "Asia/Tehran" on Windows.
 tzdata==2026.6
+Pillow==12.1.1
