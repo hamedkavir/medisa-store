@@ -178,6 +178,7 @@ INSTALLED_APPS = [
     "addresses",
     "accounts",
     "catalog",
+    "inventory",
 ]
 AUTH_USER_MODEL = "accounts.User"
 

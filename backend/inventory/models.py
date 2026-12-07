@@ -1,0 +1,304 @@
+
+import uuid
+
+from django.db import models
+from django.db.models import F, Q
+from django.db.models.functions import Lower
+from django.conf import settings
+from django.core.exceptions import ValidationError
+import uuid
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, models, transaction
+from django.db.models import F, Q
+from django.db.models.functions import Lower
+
+class UUIDModel(models.Model):
+    """Abstract base model with UUID primary keys."""
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    class Meta:
+        abstract = True
+
+
+class Warehouse(UUIDModel):
+    """A physical warehouse used to store and fulfill inventory."""
+
+    code = models.CharField(max_length=32)
+    name = models.CharField(max_length=120)
+
+    is_active = models.BooleanField(default=True)
+    is_default = models.BooleanField(default=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("name", "id")
+        verbose_name = "انبار"
+        verbose_name_plural = "انبارها"
+        constraints = [
+            models.UniqueConstraint(
+                Lower("code"),
+                name="inv_wh_code_ci_uniq",
+            ),
+            models.UniqueConstraint(
+                fields=("is_default",),
+                condition=Q(is_default=True, is_active=True),
+                name="inv_wh_one_default",
+            ),
+            models.CheckConstraint(
+                condition=Q(is_default=False) | Q(is_active=True),
+                name="inv_wh_default_active",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.code} - {self.name}"
+
+
+class InventoryBalance(UUIDModel):
+    """Current physical and reserved quantities for one variant in a warehouse."""
+
+    warehouse = models.ForeignKey(
+        Warehouse,
+        on_delete=models.PROTECT,
+        related_name="inventory_balances",
+    )
+
+    product_variant = models.ForeignKey(
+        "catalog.ProductVariant",
+        on_delete=models.PROTECT,
+        related_name="inventory_balances",
+    )
+
+    sellable_quantity = models.BigIntegerField(default=0)
+    quarantine_quantity = models.BigIntegerField(default=0)
+    damaged_quantity = models.BigIntegerField(default=0)
+    reserved_quantity = models.BigIntegerField(default=0)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("warehouse", "product_variant")
+        verbose_name = "موجودی انبار"
+        verbose_name_plural = "موجودی انبارها"
+        constraints = [
+            models.UniqueConstraint(
+                fields=("warehouse", "product_variant"),
+                name="inv_bal_wh_variant_uniq",
+            ),
+            models.CheckConstraint(
+                condition=Q(sellable_quantity__gte=0),
+                name="inv_bal_sellable_nonneg",
+            ),
+            models.CheckConstraint(
+                condition=Q(quarantine_quantity__gte=0),
+                name="inv_bal_quarantine_nonneg",
+            ),
+            models.CheckConstraint(
+                condition=Q(damaged_quantity__gte=0),
+                name="inv_bal_damaged_nonneg",
+            ),
+            models.CheckConstraint(
+                condition=Q(reserved_quantity__gte=0),
+                name="inv_bal_reserved_nonneg",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    reserved_quantity__lte=F("sellable_quantity")
+                ),
+                name="inv_bal_reserved_lte_sellable",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=("product_variant", "warehouse"),
+                name="inv_bal_variant_wh_idx",
+            ),
+        ]
+
+    @property
+    def available_quantity(self):
+        return self.sellable_quantity - self.reserved_quantity
+
+    @property
+    def physical_quantity(self):
+        return (
+            self.sellable_quantity
+            + self.quarantine_quantity
+            + self.damaged_quantity
+        )
+
+    def __str__(self):
+        return f"{self.product_variant} @ {self.warehouse}"
+
+_STOCK_MOVEMENT_SERVICE_TOKEN = object()
+
+class StockMovementQuerySet(models.QuerySet):
+    """Prevent mutation of the stock movement ledger."""
+
+    def update(self, **kwargs):
+        raise ValidationError("گردش ثبت‌شده موجودی قابل ویرایش نیست.")
+
+    def delete(self):
+        raise ValidationError("گردش ثبت‌شده موجودی قابل حذف نیست.")
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise ValidationError("ویرایش گروهی گردش موجودی مجاز نیست.")
+
+    def bulk_create(self, objs, **kwargs):
+        raise ValidationError("ثبت گروهی گردش موجودی مجاز نیست.")
+
+    def create(self, **kwargs):
+        raise ValidationError("ثبت گردش موجودی فقط از طریق سرویس مجاز است.")
+
+
+class StockMovementManager(
+    models.Manager.from_queryset(StockMovementQuerySet)
+):
+    def create_from_service(self, *, _token, **kwargs):
+        if _token is not _STOCK_MOVEMENT_SERVICE_TOKEN:
+            raise ValidationError("مسیر ثبت گردش موجودی مجاز نیست.")
+
+        movement = self.model(**kwargs)
+        movement._stock_movement_write_token = _token
+        movement.save(using=self.db, force_insert=True)
+        return movement
+
+
+class StockMovement(UUIDModel):
+    """Immutable ledger entry for physical stock changes."""
+
+    class StockCondition(models.TextChoices):
+        SELLABLE = "sellable", "قابل فروش"
+        QUARANTINE = "quarantine", "قرنطینه"
+        DAMAGED = "damaged", "آسیب‌دیده"
+
+    class MovementType(models.TextChoices):
+        OPENING = "opening", "موجودی اولیه"
+        RECEIPT = "receipt", "ورود کالا"
+        SALE = "sale", "خروج بابت فروش"
+        RETURN = "return", "برگشت کالا"
+        TRANSFER_OUT = "transfer_out", "خروج انتقالی"
+        TRANSFER_IN = "transfer_in", "ورود انتقالی"
+        STATUS_CHANGE = "status_change", "تغییر وضعیت"
+        ADJUSTMENT = "adjustment", "اصلاح موجودی"
+        DISPOSAL = "disposal", "اسقاط کالا"
+
+    warehouse = models.ForeignKey(
+        Warehouse,
+        on_delete=models.PROTECT,
+        related_name="stock_movements",
+    )
+
+    product_variant = models.ForeignKey(
+        "catalog.ProductVariant",
+        on_delete=models.PROTECT,
+        related_name="stock_movements",
+    )
+
+    stock_condition = models.CharField(
+        max_length=12,
+        choices=StockCondition.choices,
+    )
+
+    movement_type = models.CharField(
+        max_length=20,
+        choices=MovementType.choices,
+    )
+
+    quantity_delta = models.BigIntegerField()
+
+    idempotency_key = models.UUIDField(
+        unique=True,
+        editable=False,
+    )
+
+    reason = models.CharField(max_length=255, blank=True)
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="stock_movements",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = StockMovementManager()
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        verbose_name = "گردش موجودی"
+        verbose_name_plural = "گردش موجودی"
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(quantity_delta=0),
+                name="inv_move_delta_nonzero",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    stock_condition__in=[
+                        "sellable",
+                        "quarantine",
+                        "damaged",
+                    ]
+                ),
+                name="inv_move_valid_condition",
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    movement_type__in=[
+                        "opening",
+                        "receipt",
+                        "sale",
+                        "return",
+                        "transfer_out",
+                        "transfer_in",
+                        "status_change",
+                        "adjustment",
+                        "disposal",
+                    ]
+                ),
+                name="inv_move_valid_type",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=("warehouse", "product_variant", "created_at"),
+                name="inv_move_wh_var_date_idx",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+           raise ValidationError("گردش ثبت‌شده موجودی قابل ویرایش نیست.")
+
+        token = getattr(self, "_stock_movement_write_token", None)
+
+        if token is not _STOCK_MOVEMENT_SERVICE_TOKEN:
+          raise ValidationError(
+            "ثبت گردش موجودی فقط از طریق سرویس مجاز است."
+         )
+
+        del self._stock_movement_write_token
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("گردش ثبت‌شده موجودی قابل حذف نیست.")
+
+    def __str__(self):
+        return (
+            f"{self.movement_type}: "
+            f"{self.quantity_delta} - "
+            f"{self.product_variant}"
+        )
