@@ -21,6 +21,56 @@ BEGIN
 END;
 $$;
 
+-- Serialize changes to a product's category links before the FK checks and
+-- deferred validation run. This prevents concurrent transactions from
+-- deleting different final links and then deadlocking while upgrading locks.
+CREATE OR REPLACE FUNCTION catalog_lock_product_category_parent()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    target_product uuid;
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        PERFORM id
+        FROM catalog_product
+        WHERE id = NEW.product_id
+        FOR UPDATE;
+        RETURN NEW;
+    ELSIF TG_OP = 'DELETE' THEN
+        PERFORM id
+        FROM catalog_product
+        WHERE id = OLD.product_id
+        FOR UPDATE;
+        RETURN OLD;
+    END IF;
+
+    -- Lock both owners in a stable order when a link is moved.
+    FOR target_product IN
+        SELECT DISTINCT affected.product_id
+        FROM (
+            SELECT OLD.product_id AS product_id
+            UNION ALL
+            SELECT NEW.product_id AS product_id
+        ) AS affected
+        WHERE affected.product_id IS NOT NULL
+        ORDER BY affected.product_id
+    LOOP
+        PERFORM id
+        FROM catalog_product
+        WHERE id = target_product
+        FOR UPDATE;
+    END LOOP;
+
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER cat_productcategory_parent_lock
+BEFORE INSERT OR UPDATE OR DELETE ON catalog_productcategory
+FOR EACH ROW
+EXECUTE FUNCTION catalog_lock_product_category_parent();
+
 CREATE OR REPLACE FUNCTION catalog_assert_product_has_category(
     target_product uuid
 )
@@ -69,7 +119,7 @@ BEGIN
     ELSIF TG_OP = 'DELETE' THEN
         PERFORM catalog_assert_product_has_category(OLD.product_id);
     ELSE
-        -- Lock/check both products in a stable order when a link is moved.
+        -- Check both products in a stable order when a link is moved.
         FOR target_product IN
             SELECT DISTINCT affected.product_id
             FROM (
@@ -109,9 +159,14 @@ ON catalog_productcategory;
 DROP TRIGGER IF EXISTS cat_product_category_required
 ON catalog_product;
 
+DROP TRIGGER IF EXISTS cat_productcategory_parent_lock
+ON catalog_productcategory;
+
 DROP FUNCTION IF EXISTS catalog_check_product_category();
 
 DROP FUNCTION IF EXISTS catalog_assert_product_has_category(uuid);
+
+DROP FUNCTION IF EXISTS catalog_lock_product_category_parent();
 """
 
 
