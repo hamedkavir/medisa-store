@@ -2,16 +2,17 @@
 
 from django.urls import path
 
+from accounts.views import CurrentUserView, CsrfTokenView, LogoutView, OTPRequestView, OTPVerifyView
 from addresses.views import AddressDetailView, AddressListCreateView, AddressSetDefaultView
-from accounts.views import (
-    CurrentUserView,
-    CsrfTokenView,
-    LogoutView,
-    OTPRequestView,
-    OTPVerifyView,
-)
 from config.api_views import HealthCheckView
 from locations.views import CityListView, ProvinceListView
+from orders.views import (
+    CartItemDetailView, CartMergeView, CartView, CODCollectionView,
+    CODCollectionVoidView, CODConfirmView, CardTransferReceiptView,
+    CardTransferReviewView, CardTransferSubmissionView, CheckoutView,
+    GatewayCallbackView, GuestCartCreateView, OnlinePaymentRetryView,
+    OrderCancelView, OrderDetailView, OrderListView, StaffOrderCancelView,
+)
 
 app_name = "api"
 
@@ -25,14 +26,23 @@ urlpatterns = [
     path("account/addresses/", AddressListCreateView.as_view(), name="account-addresses"),
     path("account/addresses/<int:pk>/", AddressDetailView.as_view(), name="account-address-detail"),
     path("account/addresses/<int:pk>/set-default/", AddressSetDefaultView.as_view(), name="account-address-set-default"),
-    path(
-        "locations/provinces/",
-        ProvinceListView.as_view(),
-        name="locations-provinces",
-    ),
-    path(
-        "locations/cities/",
-        CityListView.as_view(),
-        name="locations-cities",
-    ),
+    path("locations/provinces/", ProvinceListView.as_view(), name="locations-provinces"),
+    path("locations/cities/", CityListView.as_view(), name="locations-cities"),
+    path("cart/guest/", GuestCartCreateView.as_view(), name="cart-guest-create"),
+    path("cart/", CartView.as_view(), name="cart"),
+    path("cart/items/<uuid:pk>/", CartItemDetailView.as_view(), name="cart-item-detail"),
+    path("cart/merge/", CartMergeView.as_view(), name="cart-merge"),
+    path("checkout/", CheckoutView.as_view(), name="checkout"),
+    path("orders/", OrderListView.as_view(), name="orders"),
+    path("orders/<uuid:pk>/", OrderDetailView.as_view(), name="order-detail"),
+    path("orders/<uuid:pk>/cancel/", OrderCancelView.as_view(), name="order-cancel"),
+    path("orders/<uuid:pk>/payments/retry/", OnlinePaymentRetryView.as_view(), name="order-payment-retry"),
+    path("orders/<uuid:pk>/card-transfer-submissions/", CardTransferSubmissionView.as_view(), name="card-transfer-submit"),
+    path("orders/<uuid:pk>/cod/confirm/", CODConfirmView.as_view(), name="order-cod-confirm"),
+    path("payments/gateway/callback/", GatewayCallbackView.as_view(), name="payment-gateway-callback"),
+    path("staff/orders/<uuid:pk>/cancel/", StaffOrderCancelView.as_view(), name="staff-order-cancel"),
+    path("staff/card-transfer-submissions/<uuid:pk>/review/", CardTransferReviewView.as_view(), name="card-transfer-review"),
+    path("staff/card-transfer-submissions/<uuid:pk>/receipt/", CardTransferReceiptView.as_view(), name="card-transfer-receipt"),
+    path("staff/payments/<uuid:pk>/cod-collections/", CODCollectionView.as_view(), name="cod-collection"),
+    path("staff/cod-collections/<uuid:pk>/void/", CODCollectionVoidView.as_view(), name="cod-collection-void"),
 ]

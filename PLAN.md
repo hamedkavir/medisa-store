@@ -1,6 +1,6 @@
 # MEDISA — Project Plan
 
-Last updated: 2026-12-06
+Last updated: 2026-12-07
 
 ## Project Overview
 
@@ -672,11 +672,21 @@ Verification reported:
 - Migration forward and reverse SQL inspected.
 - Django system check and migration consistency check passed.
 
-**Database status:** Catalog migrations 0001–0004 have not been applied to the primary `medisa_db` database.
+**Database status:** This execution did not apply catalog migrations; the primary `medisa_db` database was not queried. Catalog migration definitions through 0005 are present.
 
 **Remaining:** Final migration and code review, documentation reconciliation, and explicit approval before any production database migration.
 
-**Open / not approved:** exact precedence where variant-specific price and multiple discount rules overlap; detailed variant-combination validation/administration behavior; production media delivery details; related-product selection rules; exceptional transition guards across order/payment/fulfillment state machines. Guest cart and wishlist policies, product-to-category cardinality, and method-specific reservation windows have been decided in the Word record and are no longer open. See sections A, B and H.
+**Open / not approved:** variant-specific pricing precedence if future promotion rules are introduced; detailed variant-combination administration behavior; production media delivery details; related-product selection rules; fulfillment state transitions. Order and payment transition guards are implemented in Phase 5.2B. Discounts/coupons are excluded from v1. Guest cart and wishlist policies, product-to-category cardinality, and method-specific reservation windows have been decided in the Word record and are no longer open. See sections A, B and H.
+
+#### Phase 5.2B — Orders, reservations, payments, and checkout
+
+**Status: Implemented on a feature branch; isolated test verification and human-reviewed migration deployment remain pending.**
+
+Implemented backend scope: customer and guest variant carts; server-priced checkout from the cart; address, product, variant, attribute, brand, and image snapshots; one-warehouse fulfillment selection; order and payment-attempt history; per-order-item inventory reservations; expiry worker command; online gateway adapter contract and idempotent verified callback handling; card-to-card receipt submission and permissioned review; COD confirmation and partial collection; cancellation and audit events. Checkout does not reserve stock until order creation. Discounts and coupons are excluded from v1. Session authentication and CSRF remain the customer API contract; the signed provider callback is the only unauthenticated payment endpoint.
+
+The approved reservation windows remain online 15 minutes, card-to-card 2 hours, and COD 30 minutes. Each reservation stores its expiry; the manager-editable policy rows are seeded at those defaults. PostgreSQL migrations add an order-number sequence, deferred order/item/payment integrity checks, and immutable snapshot and ledger guards. No migration has been applied to any database as part of this implementation.
+
+**Open integration limit:** a gateway adapter interface is present, but no provider is selected or configured. Online checkout therefore creates the order and reservation but returns a service-unavailable response until an adapter is configured; the reservation then expires normally. Shipping/tax pricing and delivery/fulfillment transitions remain outside this package; v1 order totals currently use the server-calculated item subtotal with zero shipping and tax. The protected `addresses.0002_replace_address_line_with_district_and_street` migration remains outside the migration plan and must stay unapplied.
 
 ### Phase 6 — Commerce and Operations
 

@@ -134,6 +134,87 @@ class InventoryBalance(UUIDModel):
         return f"{self.product_variant} @ {self.warehouse}"
 
 
+class InventoryReservation(UUIDModel):
+    """Quantity held for a specific order item; does not reduce physical stock."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "رزروشده"
+        SECURED = "secured", "قطعی‌شده"
+        RELEASED = "released", "آزادشده"
+        EXPIRED = "expired", "منقضی‌شده"
+
+    order_item = models.OneToOneField("orders.OrderItem", on_delete=models.PROTECT, related_name="reservation")
+    balance = models.ForeignKey(InventoryBalance, on_delete=models.PROTECT, related_name="reservations")
+    quantity = models.PositiveBigIntegerField()
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.ACTIVE)
+    expires_at = models.DateTimeField()
+    idempotency_key = models.UUIDField(unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("expires_at", "id")
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity__gt=0), name="inv_res_qty_positive"),
+            models.CheckConstraint(condition=Q(status__in=("active", "secured", "released", "expired")), name="inv_res_status_valid"),
+            models.CheckConstraint(condition=(Q(status__in=("active", "secured"), released_at__isnull=True) | Q(status__in=("released", "expired"), released_at__isnull=False)), name="inv_res_status_time_shape"),
+        ]
+
+    def __str__(self):
+        return f"رزرو {self.order_item.order.order_number} / {self.quantity}"
+
+
+class InventoryReservationEvent(UUIDModel):
+    class EventType(models.TextChoices):
+        RESERVED = "reserved", "رزرو"
+        SECURED = "secured", "قطعی‌شدن"
+        RELEASED = "released", "آزادسازی"
+        EXPIRED = "expired", "انقضا"
+
+    reservation = models.ForeignKey(InventoryReservation, on_delete=models.PROTECT, related_name="events")
+    event_type = models.CharField(max_length=10, choices=EventType.choices)
+    quantity = models.PositiveBigIntegerField()
+    reason = models.CharField(max_length=255, blank=True)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="inventory_reservation_events")
+    idempotency_key = models.UUIDField(unique=True, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "id")
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity__gt=0), name="inv_res_event_qty_positive"),
+            models.CheckConstraint(condition=Q(event_type__in=("reserved", "secured", "released", "expired")), name="inv_res_event_type_valid"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("رویداد رزرو موجودی قابل ویرایش نیست.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("رویداد رزرو موجودی قابل حذف نیست.")
+
+
+class ReservationPolicy(UUIDModel):
+    """Manager-configurable defaults copied into each reservation at checkout."""
+
+    payment_method = models.CharField(max_length=16, unique=True)
+    duration_seconds = models.PositiveIntegerField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "مهلت رزرو موجودی"
+        verbose_name_plural = "مهلت‌های رزرو موجودی"
+        permissions = [("change_reservation_policy", "Can change reservation durations")]
+        constraints = [
+            models.CheckConstraint(condition=Q(payment_method__in=("online", "card_to_card", "cod")), name="inv_res_policy_method_valid"),
+            models.CheckConstraint(condition=Q(duration_seconds__gt=0), name="inv_res_policy_duration_positive"),
+        ]
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("مهلت رزرو قابل حذف نیست.")
+
+
 _STOCK_MOVEMENT_SERVICE_TOKEN = object()
 
 
