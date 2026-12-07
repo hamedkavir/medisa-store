@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { formatNumberFa } from '@/shared/lib/format'
 import { WishlistEmptyState } from './components/WishlistEmptyState'
@@ -6,8 +7,10 @@ import { WishlistGrid } from './components/WishlistGrid'
 import { WishlistSkeleton } from './components/WishlistSkeleton'
 import { WishlistUnavailableState } from './components/WishlistUnavailableState'
 import type { WishlistItem, WishlistLoadState } from './types'
+import { addToCart, getProduct, getWishlist, mapProduct, removeWishlistItem } from '@/shared/lib/storefront-api'
+import { ApiError } from '@/shared/lib/api'
+import { useToast } from '@/shared/ui/Toast'
 
-const wishlistState: WishlistLoadState = { status: 'success', items: [] }
 
 interface WishlistStateContentProps {
   state: WishlistLoadState
@@ -62,6 +65,20 @@ function WishlistStateContent({
 }
 
 export function WishlistPage() {
+  const [wishlistState, setWishlistState] = useState<WishlistLoadState>({ status: 'loading' })
+  const { notify } = useToast()
+  useEffect(() => { let active = true; getWishlist().then((data) => { if (active) setWishlistState({ status: 'success', items: data.items.map((item) => ({ id: item.id, product: mapProduct(item.product) })) }) }).catch(() => { if (active) setWishlistState({ status: 'error' }) }); return () => { active = false } }, [])
+  async function remove(item: WishlistItem) {
+    try { await removeWishlistItem(item.id); setWishlistState((state) => state.status === 'success' ? { status: 'success', items: state.items.filter((entry) => entry.id !== item.id) } : state) }
+    catch { notify({ tone: 'error', title: 'حذف انجام نشد', message: 'دوباره تلاش کنید.' }) }
+  }
+  async function moveToCart(item: WishlistItem) {
+    const product = await getProduct(item.product.slug).catch(() => null)
+    const variant = product?.variants.find((entry) => entry.available_quantity > 0)
+    if (!variant) { notify({ tone: 'info', title: 'ناموجود', message: 'مدل قابل‌فروشی برای این کالا در دسترس نیست.' }); return }
+    try { await addToCart(variant.id, 1); notify({ tone: 'success', title: 'به سبد اضافه شد', message: 'یک عدد از اولین مدل موجود افزوده شد.' }) }
+    catch (error) { notify({ tone: 'error', title: 'افزودن انجام نشد', message: error instanceof ApiError ? error.message : 'دوباره تلاش کنید.' }) }
+  }
   return (
     <section className="mx-auto w-full max-w-7xl px-page-margin-mobile py-section lg:px-page-margin">
       <nav
@@ -88,7 +105,7 @@ export function WishlistPage() {
         </p>
       </header>
 
-      <WishlistStateContent state={wishlistState} />
+      <WishlistStateContent state={wishlistState} onRemove={(item) => void remove(item)} onMoveToCart={(item) => void moveToCart(item)} />
     </section>
   )
 }

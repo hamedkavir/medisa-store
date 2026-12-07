@@ -1,4 +1,5 @@
-import { Link } from 'react-router'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { formatNumberFa } from '@/shared/lib/format'
 import { calculateCartTotals } from './cart-calculations'
 import { CartEmptyState } from './components/CartEmptyState'
@@ -9,8 +10,13 @@ import { CartSummary } from './components/CartSummary'
 import { CartUnavailableState } from './components/CartUnavailableState'
 import { MobileCheckoutBar } from './components/MobileCheckoutBar'
 import type { CartItem, CartItemActions, CartLoadState } from './types'
+import { getCart, updateCartItem, removeCartItem, type CartPayload } from '@/shared/lib/storefront-api'
+import { ApiError } from '@/shared/lib/api'
+import { useToast } from '@/shared/ui/Toast'
 
-const cartState: CartLoadState = { status: 'success', items: [] }
+function mapCart(payload: CartPayload): CartItem[] {
+  return payload.items.map((item) => ({ id: item.id, variantId: item.variant_id, quantity: item.quantity, maxQuantity: item.available_quantity, unitPriceToman: item.unit_price_toman, lineTotalToman: item.line_total_toman, selectedSize: item.variant_name || undefined, product: { id: item.product_id, slug: item.product_slug, title: item.product_name, price: item.unit_price_toman, image: item.image, isAvailable: item.available_quantity > 0 } }))
+}
 
 function getCartCountLabel(state: CartLoadState): string | null {
   switch (state.status) {
@@ -90,6 +96,18 @@ function CartStateContent({
 }
 
 export function CartPage() {
+  const [cartState, setCartState] = useState<CartLoadState>({ status: 'loading' })
+  const navigate = useNavigate()
+  const { notify } = useToast()
+  useEffect(() => { let active = true; getCart().then((payload) => { if (active) setCartState({ status: 'success', items: mapCart(payload) }) }).catch((error: unknown) => { if (active) setCartState(error instanceof ApiError && error.status === 400 ? { status: 'unavailable' } : { status: 'error' }) }); return () => { active = false } }, [])
+  async function changeQuantity(item: CartItem, quantity: number) {
+    try { setCartState({ status: 'success', items: mapCart(await updateCartItem(item.id, quantity)) }) }
+    catch (error) { notify({ tone: 'error', title: 'تغییر تعداد انجام نشد', message: error instanceof ApiError ? error.message : 'دوباره تلاش کنید.' }); getCart().then((payload) => setCartState({ status: 'success', items: mapCart(payload) })).catch(() => setCartState({ status: 'error' })) }
+  }
+  async function removeItem(item: CartItem) {
+    try { setCartState({ status: 'success', items: mapCart(await removeCartItem(item.id)) }) }
+    catch (error) { notify({ tone: 'error', title: 'حذف انجام نشد', message: error instanceof ApiError ? error.message : 'دوباره تلاش کنید.' }); getCart().then((payload) => setCartState({ status: 'success', items: mapCart(payload) })).catch(() => setCartState({ status: 'error' })) }
+  }
   const countLabel = getCartCountLabel(cartState)
 
   return (
@@ -114,8 +132,7 @@ export function CartPage() {
             سبد خرید شما
           </h1>
           <p className="max-w-prose font-body text-body-md text-on-surface-muted">
-            اقلام انتخابی‌ات پس از اتصال فروشگاه در این بخش نمایش داده می‌شوند.
-            تا آن زمان می‌توانی کاتالوگ را مرور کنی.
+            قیمت و جمع سبد از فروشگاه دریافت می‌شود؛ موجودی هنگام ثبت سفارش دوباره بررسی خواهد شد.
           </p>
         </div>
 
@@ -129,7 +146,7 @@ export function CartPage() {
         ) : null}
       </header>
 
-      <CartStateContent state={cartState} />
+      <CartStateContent state={cartState} onQuantityChange={(item, quantity) => void changeQuantity(item, quantity)} onRemove={(item) => void removeItem(item)} onCheckout={() => navigate('/checkout')} />
     </section>
   )
 }

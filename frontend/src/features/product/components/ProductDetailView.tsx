@@ -9,55 +9,39 @@ import { ProductSpecifications } from './ProductSpecifications'
 export interface ProductDetailViewProps {
   product: ProductDetail
   onAddToCart?: (selection: ProductSelection) => void
+  onWishlist?: () => void
 }
 
 export function ProductDetailView({
   product,
   onAddToCart,
+  onWishlist,
 }: ProductDetailViewProps) {
-  const availableColors =
-    product.colors?.filter((color) => color.available !== false) ?? []
-  const availableSizes =
-    product.sizes?.filter((size) => size.available !== false) ?? []
-
-  const [selectedColor, setSelectedColor] = useState(
-    availableColors[0]?.name ?? '',
-  )
-  const [selectedSize, setSelectedSize] = useState(
-    availableSizes[0]?.label ?? '',
-  )
+  const [selectedColor, setSelectedColor] = useState(product.variants.find((variant) => variant.available_quantity > 0)?.id ?? product.variants[0]?.id ?? '')
   const [quantity, setQuantity] = useState(1)
 
-  const galleryImages =
-    product.gallery && product.gallery.length > 0
-      ? product.gallery
-      : product.image
-        ? [{ id: product.id, src: product.image, alt: product.title }]
-        : []
-
-  const inStock =
-    product.isAvailable === true &&
-    (product.stockQuantity === undefined || product.stockQuantity > 0)
-  const maxQuantity =
-    product.stockQuantity !== undefined && product.stockQuantity > 0
-      ? product.stockQuantity
-      : inStock
-        ? 1
-        : 0
+  const selectedVariant = product.variants.find((variant) => variant.id === selectedColor)
+    ?? product.variants[0]
+  const variantImages = selectedVariant?.media.map((image) => ({ id: image.id, src: image.url, alt: image.alt_text || product.title })) ?? []
+  const productImages = product.gallery && product.gallery.length > 0
+    ? product.gallery
+    : product.image ? [{ id: product.id, src: product.image, alt: product.title }] : []
+  const galleryImages = [...productImages, ...variantImages.filter((image) => !productImages.some((base) => base.id === image.id))]
+  const displayProduct = selectedVariant
+    ? { ...product, price: selectedVariant.price_toman, isAvailable: selectedVariant.available_quantity > 0, stockQuantity: selectedVariant.available_quantity }
+    : product
+  const inStock = Boolean(selectedVariant && selectedVariant.available_quantity > 0)
+  const maxQuantity = selectedVariant?.available_quantity ?? 0
   const safeQuantity = Math.min(quantity, Math.max(1, maxQuantity))
-  const hasColors = Boolean(product.colors?.length)
-  const hasSizes = Boolean(product.sizes?.length)
-  const optionsSelected =
-    (!hasColors || Boolean(selectedColor)) &&
-    (!hasSizes || Boolean(selectedSize))
+  const optionsSelected = Boolean(selectedVariant)
   const canPurchase = inStock && optionsSelected && maxQuantity > 0
 
   function handleAddToCart() {
     if (!onAddToCart || !canPurchase) return
 
     onAddToCart({
-      color: selectedColor || undefined,
-      size: selectedSize || undefined,
+      variantId: selectedVariant!.id,
+      color: selectedVariant?.name || undefined,
       quantity: safeQuantity,
     })
   }
@@ -75,18 +59,17 @@ export function ProductDetailView({
 
         <div className="lg:col-span-5">
           <ProductPurchasePanel
-            product={product}
-            selectedColor={selectedColor}
-            selectedSize={selectedSize}
+            product={displayProduct}
+            selectedColor={selectedVariant?.id ?? ''}
             quantity={safeQuantity}
             maxQuantity={Math.max(1, maxQuantity)}
             inStock={inStock}
             canPurchase={canPurchase}
             onColorChange={setSelectedColor}
-            onSizeChange={setSelectedSize}
             onQuantityChange={setQuantity}
             onAddToCart={addToCartHandler}
           />
+          <button type="button" onClick={onWishlist} className="mt-gutter-sm w-full rounded-sm border border-outline-variant bg-surface-white py-gutter-sm font-label text-label-md text-on-surface hover:border-primary">افزودن به علاقه‌مندی‌ها</button>
         </div>
       </div>
 
@@ -99,7 +82,7 @@ export function ProductDetailView({
         <>
           <div className="h-20 lg:hidden" aria-hidden="true" />
           <MobilePurchaseBar
-            product={product}
+            product={displayProduct}
             canPurchase={canPurchase}
             onAddToCart={addToCartHandler}
           />

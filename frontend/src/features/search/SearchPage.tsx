@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { formatNumberFa } from '@/shared/lib/format'
 import { SearchForm } from './components/SearchForm'
 import { SearchResults } from './components/SearchResults'
 import type { SearchLoadState } from './types'
+import { listProductsPage } from '@/shared/lib/storefront-api'
 
 const suggestedSearches = [
   'مانتو',
@@ -17,7 +18,7 @@ const suggestedSearches = [
 function getResultSummary(state: SearchLoadState): string | null {
   switch (state.status) {
     case 'success':
-      return `${formatNumberFa(state.products.length)} نتیجه`
+      return `${formatNumberFa(state.total ?? state.products.length)} نتیجه`
     case 'loading':
       return 'در حال جستجو…'
     case 'error':
@@ -30,11 +31,18 @@ function getResultSummary(state: SearchLoadState): string | null {
 export function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [recentSearches, setRecentSearches] = useState<string[]>([])
+  const [searchResult, setSearchResult] = useState<{ query: string; state: SearchLoadState }>({ query: '', state: { status: 'idle' } })
 
   const urlQuery = searchParams.get('q')?.trim() ?? ''
-  const searchState: SearchLoadState = urlQuery
-    ? { status: 'success', products: [] }
-    : { status: 'idle' }
+  useEffect(() => {
+    if (!urlQuery) return
+    let active = true
+    const params = new URLSearchParams({ search: urlQuery })
+    if (searchParams.get('page')) params.set('page', searchParams.get('page') as string)
+    listProductsPage(params).then((page) => { if (active) setSearchResult({ query: urlQuery, state: { status: 'success', ...page } }) }).catch(() => { if (active) setSearchResult({ query: urlQuery, state: { status: 'error' } }) })
+    return () => { active = false }
+  }, [urlQuery, searchParams])
+  const searchState: SearchLoadState = !urlQuery ? { status: 'idle' } : searchResult.query === urlQuery ? searchResult.state : { status: 'loading' }
 
   const resultSummary = getResultSummary(searchState)
 
@@ -53,12 +61,14 @@ export function SearchPage() {
     const next = new URLSearchParams(searchParams)
     if (trimmedQuery) next.set('q', trimmedQuery)
     else next.delete('q')
+    next.delete('page')
     setSearchParams(next)
   }
 
   function clearSearch() {
     const next = new URLSearchParams(searchParams)
     next.delete('q')
+    next.delete('page')
     setSearchParams(next)
   }
 
@@ -120,6 +130,7 @@ export function SearchPage() {
           query={urlQuery}
           onClearSearch={clearSearch}
         />
+        {searchState.status === 'success' && (searchState.nextPage || searchState.previousPage) ? <nav aria-label="صفحه‌های جستجو" className="flex items-center justify-center gap-gutter-md"><button type="button" disabled={!searchState.previousPage} onClick={() => { const next = new URLSearchParams(searchParams); if (searchState.previousPage === 1) next.delete('page'); else if (searchState.previousPage) next.set('page', String(searchState.previousPage)); setSearchParams(next) }} className="rounded-sm border border-outline-variant px-gutter-md py-gutter-sm disabled:opacity-40">صفحه قبل</button><span className="font-label text-label-sm">صفحه {formatNumberFa(Number(searchParams.get('page') ?? 1))}</span><button type="button" disabled={!searchState.nextPage} onClick={() => { const next = new URLSearchParams(searchParams); if (searchState.nextPage) next.set('page', String(searchState.nextPage)); setSearchParams(next) }} className="rounded-sm border border-outline-variant px-gutter-md py-gutter-sm disabled:opacity-40">صفحه بعد</button></nav> : null}
       </div>
     </section>
   )

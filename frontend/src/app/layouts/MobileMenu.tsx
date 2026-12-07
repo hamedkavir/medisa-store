@@ -4,13 +4,15 @@ import { useAuth } from '@/features/auth/useAuth'
 import { Icon } from '@/shared/ui/Icon'
 import { Modal } from '@/shared/ui/Modal'
 import { accountNavigation, primaryNavigation } from './navigation'
+import type { NavigationItem } from './navigation'
 
 export interface MobileMenuProps {
   open: boolean
   onClose: () => void
+  categories: NavigationItem[]
 }
 
-export function MobileMenu({ open, onClose }: MobileMenuProps) {
+export function MobileMenu({ open, onClose, categories }: MobileMenuProps) {
   const { isAuthenticated, isLoading, status } = useAuth()
   const isAuthLoading = isLoading || status === 'loading'
 
@@ -24,7 +26,7 @@ export function MobileMenu({ open, onClose }: MobileMenuProps) {
     >
       <nav aria-label="منوی موبایل" className="flex flex-col">
         <div className="flex flex-col">
-          {primaryNavigation.map((item) => (
+          {[...primaryNavigation, ...categories].map((item) => (
             <Link
               key={item.to}
               to={item.to}

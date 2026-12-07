@@ -8,6 +8,7 @@ from django.db import transaction
 
 from addresses.permissions import is_active_customer
 from catalog.models import ProductVariant
+from inventory.models import InventoryBalance
 from orders.models import Cart, CartItem
 
 
@@ -56,6 +57,9 @@ def add_cart_item(*, cart_id, variant_id, quantity):
     new_quantity = quantity + (item.quantity if item else 0)
     if new_quantity > 100:
         raise ValidationError("تعداد این مدل در سبد نمی‌تواند از ۱۰۰ بیشتر شود.")
+    available = sum(max(0, balance.sellable_quantity - balance.reserved_quantity) for balance in InventoryBalance.objects.filter(product_variant=variant, warehouse__is_active=True))
+    if new_quantity > available:
+        raise ValidationError("موجودی این مدل برای تعداد درخواستی کافی نیست.")
     if item:
         item.quantity = new_quantity
         item.save(update_fields=("quantity", "updated_at"))
@@ -73,6 +77,11 @@ def set_cart_item_quantity(*, cart_id, item_id, quantity):
         item = CartItem.objects.select_for_update().get(pk=item_id, cart_id=cart_id)
     except CartItem.DoesNotExist:
         raise ValidationError("قلم سبد پیدا نشد.") from None
+    if not item.variant.is_active or not item.variant.product.is_active or not item.variant.product.is_published:
+        raise ValidationError("این مدل در حال حاضر قابل خرید نیست.")
+    available = sum(max(0, balance.sellable_quantity - balance.reserved_quantity) for balance in InventoryBalance.objects.filter(product_variant=item.variant_id, warehouse__is_active=True))
+    if quantity > available:
+        raise ValidationError("موجودی این مدل برای تعداد درخواستی کافی نیست.")
     item.quantity = quantity
     item.save(update_fields=("quantity", "updated_at"))
     return item
@@ -95,7 +104,10 @@ def merge_guest_cart(*, user, guest_token):
     try:
         guest = Cart.objects.select_for_update().get(guest_token_hash=_token_hash(guest_token), customer__isnull=True)
     except Cart.DoesNotExist:
-        raise ValidationError("سبد مهمان پیدا نشد.") from None
+        # A retried merge after a lost response is safe: the guest cart has
+        # already been consumed and the authenticated customer's cart is stable.
+        target, _ = Cart.objects.get_or_create(customer=locked_user)
+        return Cart.objects.select_for_update().get(pk=target.pk)
     target, _ = Cart.objects.get_or_create(customer=locked_user)
     target = Cart.objects.select_for_update().get(pk=target.pk)
     lines = list(CartItem.objects.select_for_update().filter(cart=guest).order_by("variant_id", "pk"))

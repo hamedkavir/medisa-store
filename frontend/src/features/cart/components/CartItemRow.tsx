@@ -27,7 +27,7 @@ export function CartItemRow({
       ? item.product.compareAtPrice
       : null
   const quantity = Math.max(1, item.quantity)
-  const lineTotal = item.product.price * quantity
+  const lineTotal = item.lineTotalToman ?? item.product.price * quantity
   const compareLineTotal =
     compareAtPrice !== null ? compareAtPrice * quantity : null
   const maxQuantity = Math.max(quantity, item.maxQuantity ?? quantity)
@@ -85,7 +85,7 @@ export function CartItemRow({
 
             {quantity > 1 ? (
               <span className="font-body text-body-sm text-on-surface-muted">
-                قیمت واحد: {formatToman(item.product.price)}
+                قیمت واحد: {formatToman(item.unitPriceToman ?? item.product.price)}
               </span>
             ) : null}
           </div>
@@ -96,7 +96,7 @@ export function CartItemRow({
         <QuantitySelector
           value={quantity}
           max={maxQuantity}
-          onChange={(nextQuantity) => onQuantityChange?.(nextQuantity)}
+          onChange={(nextQuantity) => onQuantityChange?.(item.maxQuantity !== undefined && item.maxQuantity < quantity ? Math.min(nextQuantity, item.maxQuantity) : nextQuantity)}
           disabled={!onQuantityChange || unavailable}
         />
 

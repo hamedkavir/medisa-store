@@ -23,13 +23,15 @@ const navigationItems: AccountNavigationItem[] = [
   },
   {
     title: 'آدرس‌ها',
-    description: 'مدیریت آدرس‌های ارسال به‌زودی در این بخش فعال می‌شود.',
+    description: 'افزودن، ویرایش و انتخاب نشانی پیش‌فرض',
     icon: MapPin,
+    to: '/account/addresses',
   },
   {
     title: 'سفارش‌ها',
-    description: 'تاریخچه و پیگیری سفارش‌ها به‌زودی نمایش داده می‌شود.',
+    description: 'تاریخچه، وضعیت و پیگیری پرداخت سفارش‌ها',
     icon: Package,
+    to: '/account/orders',
   },
   {
     title: 'علاقه‌مندی‌ها',

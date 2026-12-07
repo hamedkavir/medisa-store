@@ -75,12 +75,17 @@ def _request_cart(request):
 
 
 def _cart_payload(cart):
-    items = CartItem.objects.filter(cart=cart).select_related("variant__product", "variant__product__brand").order_by("created_at", "id")
+    items = CartItem.objects.filter(cart=cart).select_related("variant__product", "variant__product__brand").prefetch_related("variant__inventory_balances__warehouse", "variant__product__media", "variant__media").order_by("created_at", "id")
     output = []
     subtotal = 0
     for item in items:
         variant, product = item.variant, item.variant.product
         price = variant.effective_price_toman
+        balances = [balance for balance in variant.inventory_balances.all() if balance.warehouse.is_active]
+        available_quantity = sum(max(0, balance.sellable_quantity - balance.reserved_quantity) for balance in balances) if variant.is_active and product.is_active and product.is_published else 0
+        media = next((m for m in product.media.all() if m.is_primary), None) or next(iter(product.media.all()), None)
+        if media is None:
+            media = next((m for m in variant.media.all() if m.is_primary), None) or next(iter(variant.media.all()), None)
         line_total = price * item.quantity
         subtotal += line_total
         output.append({
@@ -89,11 +94,14 @@ def _cart_payload(cart):
             "sku": variant.sku,
             "variant_name": variant.name,
             "product_id": str(product.pk),
+            "product_slug": product.slug,
             "product_name": product.name,
             "brand_name": product.brand.name if product.brand_id else "",
             "quantity": item.quantity,
             "unit_price_toman": price,
             "line_total_toman": line_total,
+            "available_quantity": available_quantity,
+            "image": media.image.url if media else None,
         })
     return {"id": str(cart.pk), "items": output, "subtotal_toman": subtotal, "discount_toman": 0, "total_toman": subtotal}
 

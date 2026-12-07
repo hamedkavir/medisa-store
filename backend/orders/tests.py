@@ -22,7 +22,7 @@ from catalog.models import Category, ProductVariant, create_product
 from inventory.models import InventoryBalance, InventoryReservation, Warehouse
 from inventory.reservations import expire_order_if_due
 from locations.models import City, Province
-from orders.cart_services import add_cart_item, get_customer_cart
+from orders.cart_services import add_cart_item, get_customer_cart, set_cart_item_quantity
 from orders.models import CartItem, Order
 from orders.services import cancel_order, create_checkout_order
 from payments.gateways import VerifiedCallback
@@ -112,6 +112,18 @@ class CommerceFlowTests(TransactionTestCase):
         self.assertEqual(again_payment.pk, first_payment.pk)
         self.assertEqual(Order.objects.count(), 1)
         self.assertEqual(InventoryReservation.objects.count(), 1)
+
+    def test_cart_rejects_quantities_above_current_availability_without_reserving(self):
+        self.balance.sellable_quantity = 1
+        self.balance.save(update_fields=("sellable_quantity", "updated_at"))
+        with self.assertRaises(ValidationError):
+            self.add_line(quantity=2)
+        self.assertFalse(CartItem.objects.filter(cart=self.cart).exists())
+        item = self.add_line(quantity=1)
+        with self.assertRaises(ValidationError):
+            set_cart_item_quantity(cart_id=self.cart.pk, item_id=item.pk, quantity=2)
+        self.balance.refresh_from_db()
+        self.assertEqual(self.balance.reserved_quantity, 0)
 
     def test_reusing_checkout_key_with_a_different_cart_is_rejected(self):
         self.add_line(quantity=1)

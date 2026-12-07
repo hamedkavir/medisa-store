@@ -741,9 +741,11 @@ The approved reservation windows remain online 15 minutes, card-to-card 2 hours,
 
 #### Phase 5.3 — React Storefront Commerce Integration
 
-**Status: Planned — execution package recorded; implementation not yet started/verified.**
+**Status: Implemented — automated verification passed; browser-driven end-to-end verification remains pending.**
 
-Connect the existing customer-facing React pages to the implemented catalog, cart, wishlist, address, checkout, order, and payment APIs. Complete the customer address page, Persian RTL loading/error/empty states, and isolated end-to-end purchase-flow verification. This work does not include a redesign of the completed authentication foundation.
+The current work adds public catalog endpoints, guest/customer wishlist persistence and merge, stock-aware cart mutations, and real API integrations for home/catalog/search/product/cart/wishlist/addresses/checkout/order history and order details. Customer authentication remains session + CSRF. The catalog uses current base/variant prices only. Product/variant discount precedence remains unresolved and no discount behavior has been introduced. Online payment gateway provider remains unconfigured; checkout handles the resulting 503 by navigating to the already-created order when the response contains its ID and retains the idempotency key for uncertain retries.
+
+Added wishlist schema migration: `wishlists.0001_initial` (reversible create-table/constraint operations; SQL inspected; no deployment migration was run). Verification: 524 backend tests passed through `manage_isolated_tests.py` on `test_medisa_db`; frontend `npm run build` and `npm run lint` passed; `makemigrations --check --dry-run` reported no changes. The repository does not define a frontend test script. Manual browser journey and responsive-device checks remain pending. Product/variant discount precedence and online gateway provider remain open; neither was invented or simulated.
 
 #### Phase 5.4 — Dedicated React Administration Panel
 

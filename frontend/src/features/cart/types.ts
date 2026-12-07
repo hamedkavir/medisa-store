@@ -2,11 +2,14 @@ import type { CatalogProduct } from '@/features/catalog/types'
 
 export interface CartItem {
   id: string
+  variantId: string
   product: CatalogProduct
   quantity: number
   selectedColor?: string
   selectedSize?: string
   maxQuantity?: number
+  unitPriceToman: number
+  lineTotalToman: number
 }
 
 export interface CartItemActions {

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { ArrowLeft, Leaf, Sparkles, Truck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router'
@@ -5,26 +6,16 @@ import { cn } from '@/shared/lib/cn'
 import { Badge } from '@/shared/ui/Badge'
 import { Icon } from '@/shared/ui/Icon'
 import { EditorialArtwork } from './components/EditorialArtwork'
-
-interface CategoryItem {
-  label: string
-  to: string
-}
+import { listProducts } from '@/shared/lib/storefront-api'
+import type { CatalogProduct } from '@/features/catalog/types'
+import { ProductCard, ProductCardSkeleton } from '@/features/catalog/components/ProductCard'
+import { api } from '@/shared/lib/api'
 
 interface BrandValue {
   icon: LucideIcon
   title: string
   description: string
 }
-
-const categories: CategoryItem[] = [
-  { label: 'جدیدترین‌ها', to: '/catalog?sort=newest' },
-  { label: 'مانتو و کت', to: '/catalog?group=outerwear' },
-  { label: 'پیراهن و بلوز', to: '/catalog?group=tops' },
-  { label: 'شلوار و دامن', to: '/catalog?group=bottoms' },
-  { label: 'اکسسوری', to: '/catalog?group=accessories' },
-  { label: 'تخفیف‌ها', to: '/catalog?group=sale' },
-]
 
 const brandValues: BrandValue[] = [
   {
@@ -84,6 +75,11 @@ function SectionHeading({
 }
 
 export function HomePage() {
+  const [products, setProducts] = useState<CatalogProduct[]>([])
+  const [productsStatus, setProductsStatus] = useState<'loading' | 'success' | 'error'>('loading')
+  const [categories, setCategories] = useState<Array<{ id: string; slug: string; name: string }>>([])
+  useEffect(() => { let active = true; listProducts(new URLSearchParams({ sort: 'newest' })).then((items) => { if (active) { setProducts(items.slice(0, 4)); setProductsStatus('success') } }).catch(() => { if (active) setProductsStatus('error') }); return () => { active = false } }, [])
+  useEffect(() => { let active = true; api<Array<{ id: string; slug: string; name: string }>>('/catalog/categories/', { guest: false }).then((items) => { if (active) setCategories(items) }).catch(() => { if (active) setCategories([]) }); return () => { active = false } }, [])
   return (
     <>
       <section className="border-b border-outline-variant bg-surface-container">
@@ -133,9 +129,9 @@ export function HomePage() {
         />
 
         <div className="no-scrollbar flex gap-gutter-sm overflow-x-auto pb-gutter-xs md:grid md:grid-cols-3 md:overflow-visible lg:grid-cols-6">
-          {categories.map((category) => (
+          {[{ id: 'newest', label: 'جدیدترین‌ها', to: '/catalog?sort=newest' }, ...categories.map((category) => ({ id: category.id, label: category.name, to: `/catalog?group=${encodeURIComponent(category.slug)}` }))].map((category) => (
             <Link
-              key={category.to}
+              key={category.id}
               to={category.to}
               className="group flex min-w-40 shrink-0 flex-col justify-between gap-gutter-md rounded-sm border border-outline-variant bg-surface-white p-gutter-md transition-colors duration-state-change hover:border-primary md:min-w-0"
             >
@@ -187,6 +183,14 @@ export function HomePage() {
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="mx-auto max-w-7xl px-page-margin-mobile py-section lg:px-page-margin">
+        <SectionHeading title="تازه‌های مدیسا" description="محصولات منتشرشده و قابل خرید از کاتالوگ فروشگاه." actionLabel="مشاهده همه" actionTo="/catalog?sort=newest" />
+        {productsStatus === 'loading' ? <div role="status" className="grid grid-cols-2 gap-gutter-sm sm:grid-cols-4 sm:gap-gutter-md">{Array.from({ length: 4 }, (_, index) => <ProductCardSkeleton key={index} />)}</div> : null}
+        {productsStatus === 'error' ? <p role="alert" className="font-body text-body-md text-error">دریافت محصولات تازه انجام نشد. <Link className="underline" to="/catalog">مرور کاتالوگ</Link></p> : null}
+        {productsStatus === 'success' && products.length === 0 ? <p className="font-body text-body-md text-on-surface-muted">در حال حاضر محصولی برای نمایش وجود ندارد.</p> : null}
+        {productsStatus === 'success' && products.length > 0 ? <div className="grid grid-cols-2 gap-gutter-sm sm:grid-cols-4 sm:gap-gutter-md">{products.map((product) => <ProductCard key={product.id} product={product} />)}</div> : null}
       </section>
 
       <section

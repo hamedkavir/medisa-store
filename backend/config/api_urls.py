@@ -6,6 +6,8 @@ from accounts.views import CurrentUserView, CsrfTokenView, LogoutView, OTPReques
 from addresses.views import AddressDetailView, AddressListCreateView, AddressSetDefaultView
 from config.api_views import HealthCheckView
 from locations.views import CityListView, ProvinceListView
+from catalog.public_api import PublicBrandList, PublicCategoryList, PublicCollectionList, PublicProductDetail, PublicProductList
+from wishlists.views import WishlistItemDeleteView, WishlistMergeView, WishlistView
 from orders.views import (
     CartItemDetailView, CartMergeView, CartView, CODCollectionView,
     CODCollectionVoidView, CODConfirmView, CardTransferReceiptView,
@@ -17,6 +19,14 @@ from orders.views import (
 app_name = "api"
 
 urlpatterns = [
+    path("catalog/categories/", PublicCategoryList.as_view(), name="catalog-categories"),
+    path("catalog/brands/", PublicBrandList.as_view(), name="catalog-brands"),
+    path("catalog/collections/", PublicCollectionList.as_view(), name="catalog-collections"),
+    path("catalog/products/", PublicProductList.as_view(), name="catalog-products"),
+    path("catalog/products/<slug:slug>/", PublicProductDetail.as_view(), name="catalog-product-detail"),
+    path("wishlist/", WishlistView.as_view(), name="wishlist"),
+    path("wishlist/items/<uuid:pk>/", WishlistItemDeleteView.as_view(), name="wishlist-item"),
+    path("wishlist/merge/", WishlistMergeView.as_view(), name="wishlist-merge"),
     path("health/", HealthCheckView.as_view(), name="health"),
     path("auth/csrf/", CsrfTokenView.as_view(), name="auth-csrf"),
     path("auth/me/", CurrentUserView.as_view(), name="auth-me"),

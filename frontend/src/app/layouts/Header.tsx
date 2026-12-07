@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Heart, Menu, Search, ShoppingBag, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
@@ -7,6 +7,8 @@ import { cn } from '@/shared/lib/cn'
 import { Icon } from '@/shared/ui/Icon'
 import { MobileMenu } from './MobileMenu'
 import { primaryNavigation } from './navigation'
+import { api } from '@/shared/lib/api'
+import type { NavigationItem } from './navigation'
 
 const iconLinkBase =
   'inline-flex items-center justify-center rounded-full text-on-surface transition-colors duration-state-change hover:bg-surface-container focus-visible:bg-surface-container'
@@ -15,8 +17,11 @@ export function Header() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
+  const [categoryNavigation, setCategoryNavigation] = useState<NavigationItem[]>([])
   const { isAuthenticated, isLoading, status } = useAuth()
   const isAuthLoading = isLoading || status === 'loading'
+  useEffect(() => { void api<Array<{ slug: string; name: string }>>('/catalog/categories/', { guest: false }).then((categories) => setCategoryNavigation(categories.map((category) => ({ label: category.name, to: `/catalog?group=${encodeURIComponent(category.slug)}` })))).catch(() => setCategoryNavigation([])) }, [])
+  const navigationItems = [...primaryNavigation, ...categoryNavigation]
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -58,7 +63,7 @@ export function Header() {
             aria-label="منوی اصلی"
             className="no-scrollbar flex min-w-0 flex-1 items-center gap-gutter-md overflow-x-auto"
           >
-            {primaryNavigation.map((item) => (
+            {navigationItems.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
@@ -197,7 +202,7 @@ export function Header() {
         </div>
       </header>
 
-      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <MobileMenu open={menuOpen} onClose={() => setMenuOpen(false)} categories={categoryNavigation} />
     </>
   )
 }
