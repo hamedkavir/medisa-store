@@ -57,7 +57,7 @@ class CommerceFlowTests(TransactionTestCase):
         )
         self.category = Category.objects.create(name="شال", slug="scarf")
         self.product, self.variant = create_product(
-            product_data={"name": "روسری ابریشم", "slug": "silk-scarf", "base_price_toman": 125000},
+            product_data={"name": "روسری ابریشم", "slug": "silk-scarf", "base_price_toman": 125000, "is_published": True},
             categories=[self.category],
             first_variant_data={"sku": "SILK-ONE"},
         )
