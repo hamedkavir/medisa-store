@@ -28,27 +28,26 @@ export function ProductDetailView({
     : product.image ? [{ id: product.id, src: product.image, alt: product.title }] : []
   const galleryImages = [...productImages, ...variantImages.filter((image) => !productImages.some((base) => base.id === image.id))]
   const displayProduct = selectedVariant
-  ? {
-      ...product,
-      price: selectedVariant.price_toman,
-      sku: selectedVariant.sku,
-      variantName: selectedVariant.name,
-      isAvailable: selectedVariant.available_quantity > 0,
-      stockQuantity: selectedVariant.available_quantity,
-    }
-  : product
+    ? {
+        ...product,
+        price: selectedVariant.price_toman,
+        sku: selectedVariant.sku,
+        variantName: selectedVariant.name,
+        isAvailable: selectedVariant.available_quantity > 0,
+        stockQuantity: selectedVariant.available_quantity,
+      }
+    : product
   const inStock = Boolean(selectedVariant && selectedVariant.available_quantity > 0)
   const maxQuantity = selectedVariant?.available_quantity ?? 0
   const safeQuantity = Math.min(quantity, Math.max(1, maxQuantity))
-  const optionsSelected = Boolean(selectedVariant)
-  const canPurchase = inStock && optionsSelected && maxQuantity > 0
+  const canPurchase = inStock && Boolean(selectedVariant) && maxQuantity > 0
 
   function handleAddToCart() {
-    if (!onAddToCart || !canPurchase) return
+    if (!onAddToCart || !canPurchase || !selectedVariant) return
 
     onAddToCart({
-      variantId: selectedVariant!.id,
-      color: selectedVariant?.name || undefined,
+      variantId: selectedVariant.id,
+      color: selectedVariant.name || undefined,
       quantity: safeQuantity,
     })
   }
@@ -60,23 +59,25 @@ export function ProductDetailView({
       <ProductBreadcrumb category={product.category} productTitle={product.title} />
 
       <div className="mt-gutter-lg grid gap-gutter-xl lg:grid-cols-12 lg:items-start">
-        <div className="lg:col-span-7">
-          <ProductGallery images={galleryImages} title={product.title} />
+        <div className="order-2 min-w-0 lg:order-1 lg:col-span-5">
+          <div className="lg:sticky lg:top-28">
+            <ProductPurchasePanel
+              product={displayProduct}
+              selectedColor={selectedVariant?.id ?? ''}
+              quantity={safeQuantity}
+              maxQuantity={Math.max(1, maxQuantity)}
+              inStock={inStock}
+              canPurchase={canPurchase}
+              onColorChange={setSelectedColor}
+              onQuantityChange={setQuantity}
+              onAddToCart={addToCartHandler}
+              onWishlist={onWishlist}
+            />
+          </div>
         </div>
 
-        <div className="lg:col-span-5">
-          <ProductPurchasePanel
-            product={displayProduct}
-            selectedColor={selectedVariant?.id ?? ''}
-            quantity={safeQuantity}
-            maxQuantity={Math.max(1, maxQuantity)}
-            inStock={inStock}
-            canPurchase={canPurchase}
-            onColorChange={setSelectedColor}
-            onQuantityChange={setQuantity}
-            onAddToCart={addToCartHandler}
-          />
-          <button type="button" onClick={onWishlist} className="mt-gutter-sm w-full rounded-sm border border-outline-variant bg-surface-white py-gutter-sm font-label text-label-md text-on-surface hover:border-primary">افزودن به علاقه‌مندی‌ها</button>
+        <div className="order-1 min-w-0 lg:order-2 lg:col-span-7">
+          <ProductGallery images={galleryImages} title={product.title} />
         </div>
       </div>
 
