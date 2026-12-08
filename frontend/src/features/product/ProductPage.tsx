@@ -32,7 +32,7 @@ export function ProductPage() {
     return () => { active = false }
   }, [slug])
   async function onAddToCart(selection: { variantId: string; quantity: number }) {
-    try { await addToCart(selection.variantId, selection.quantity); notify({ tone: 'success', title: 'به سبد اضافه شد', message: 'محصول به سبد خرید اضافه شد.' }) }
+    try { const cart = await addToCart(selection.variantId, selection.quantity); notifyCartUpdated(cart); notify({ tone: 'success', title: 'به سبد اضافه شد', message: 'محصول به سبد خرید اضافه شد.' }) }
     catch (error) { notify({ tone: 'error', title: 'افزودن انجام نشد', message: error instanceof ApiError ? error.message : 'موجودی یا وضعیت محصول تغییر کرده است.' }) }
   }
   const state = result.slug === slug ? result.state : { status: 'loading' as const }
@@ -52,3 +52,4 @@ import { useParams } from 'react-router'
 import { addToCart, addWishlistProduct, getProduct } from '@/shared/lib/storefront-api'
 import { ApiError } from '@/shared/lib/api'
 import { useToast } from '@/shared/ui/Toast'
+import { notifyCartUpdated } from '@/features/cart/cart-count-context'

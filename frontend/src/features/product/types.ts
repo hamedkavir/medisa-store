@@ -33,6 +33,7 @@ export interface ProductDetail
   colors?: ProductColorOption[]
   sizes?: ProductSizeOption[]
   sku?: string
+  variantName?: string
   stockQuantity?: number
   specifications?: ProductSpecification[]
   shippingNote?: string

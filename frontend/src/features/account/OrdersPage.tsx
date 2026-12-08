@@ -26,7 +26,7 @@ export function OrderDetailPage() {
   const [busy, setBusy] = useState(false)
   const id = window.location.pathname.split('/').filter(Boolean).at(-1) ?? ''
   useEffect(() => { if (isLoading || !isAuthenticated) return; let active = true; api<typeof order>(`/orders/${id}/`, { guest: false }).then((data) => { if (active) setOrder(data) }).catch((failure: unknown) => { if (active) setError(failure instanceof ApiError && failure.status === 404 ? 'سفارش پیدا نشد.' : 'دریافت جزئیات سفارش انجام نشد.') }); return () => { active = false } }, [id, isAuthenticated, isLoading])
-  async function cancel() { setBusy(true); setError(''); try { await api(`/orders/${id}/cancel/`, { method: 'POST', guest: false, body: { reason: 'درخواست مشتری از فروشگاه' } }); setMessage('سفارش لغو شد و رزرو موجودی آزاد شد.'); setOrder((current) => current ? { ...current, status: 'cancelled' } : current) } catch (failure) { setError(failure instanceof ApiError ? failure.message : 'لغو سفارش انجام نشد.') } finally { setBusy(false) } }
+  async function cancel() { setBusy(true); setError(''); try { await api(`/orders/${id}/cancel/`, { method: 'POST', guest: false, body: { reason: 'درخواست مشتری از فروشگاه' } }); setMessage('سفارش لغو شد و رزرو موجودی آزاد شد.'); setOrder(await api<NonNullable<typeof order>>(`/orders/${id}/`, { guest: false })) } catch (failure) { setError(failure instanceof ApiError ? failure.message : 'لغو سفارش انجام نشد.') } finally { setBusy(false) } }
   async function retryPayment() {
     setBusy(true)
     setError('')

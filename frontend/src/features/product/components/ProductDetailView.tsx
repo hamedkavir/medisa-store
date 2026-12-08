@@ -28,8 +28,15 @@ export function ProductDetailView({
     : product.image ? [{ id: product.id, src: product.image, alt: product.title }] : []
   const galleryImages = [...productImages, ...variantImages.filter((image) => !productImages.some((base) => base.id === image.id))]
   const displayProduct = selectedVariant
-    ? { ...product, price: selectedVariant.price_toman, isAvailable: selectedVariant.available_quantity > 0, stockQuantity: selectedVariant.available_quantity }
-    : product
+  ? {
+      ...product,
+      price: selectedVariant.price_toman,
+      sku: selectedVariant.sku,
+      variantName: selectedVariant.name,
+      isAvailable: selectedVariant.available_quantity > 0,
+      stockQuantity: selectedVariant.available_quantity,
+    }
+  : product
   const inStock = Boolean(selectedVariant && selectedVariant.available_quantity > 0)
   const maxQuantity = selectedVariant?.available_quantity ?? 0
   const safeQuantity = Math.min(quantity, Math.max(1, maxQuantity))

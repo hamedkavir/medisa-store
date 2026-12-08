@@ -11,10 +11,18 @@ export function ProductSummary({ product }: ProductSummaryProps) {
   return (
     <div className="flex flex-col gap-gutter-sm border-b border-outline-variant pb-gutter-md">
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-        <ProductAvailabilityBadge
-          isAvailable={product.isAvailable}
-          stockQuantity={product.stockQuantity}
-        />
+        <div className="flex flex-wrap items-center gap-gutter-sm">
+          <ProductAvailabilityBadge
+            isAvailable={product.isAvailable}
+            stockQuantity={product.stockQuantity}
+          />
+
+          {product.stockQuantity !== undefined ? (
+            <span className="font-body text-body-sm text-on-surface-muted">
+              موجودی: {product.stockQuantity.toLocaleString('fa-IR')} عدد
+            </span>
+          ) : null}
+        </div>
 
         {product.sku ? (
           <span className="font-body text-body-sm text-on-surface-muted tabular-nums">
@@ -26,6 +34,12 @@ export function ProductSummary({ product }: ProductSummaryProps) {
       <h1 className="font-headline text-headline-lg-mobile text-on-surface text-balance lg:text-headline-md">
         {product.title}
       </h1>
+
+      {product.variantName ? (
+        <p className="font-body text-body-sm text-on-surface-muted">
+          مدل: {product.variantName}
+        </p>
+      ) : null}
 
       {product.badge ? (
         <div>

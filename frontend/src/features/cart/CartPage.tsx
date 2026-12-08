@@ -13,6 +13,7 @@ import type { CartItem, CartItemActions, CartLoadState } from './types'
 import { getCart, updateCartItem, removeCartItem, type CartPayload } from '@/shared/lib/storefront-api'
 import { ApiError } from '@/shared/lib/api'
 import { useToast } from '@/shared/ui/Toast'
+import { notifyCartUpdated } from './cart-count-context'
 
 function mapCart(payload: CartPayload): CartItem[] {
   return payload.items.map((item) => ({ id: item.id, variantId: item.variant_id, quantity: item.quantity, maxQuantity: item.available_quantity, unitPriceToman: item.unit_price_toman, lineTotalToman: item.line_total_toman, selectedSize: item.variant_name || undefined, product: { id: item.product_id, slug: item.product_slug, title: item.product_name, price: item.unit_price_toman, image: item.image, isAvailable: item.available_quantity > 0 } }))
@@ -99,14 +100,14 @@ export function CartPage() {
   const [cartState, setCartState] = useState<CartLoadState>({ status: 'loading' })
   const navigate = useNavigate()
   const { notify } = useToast()
-  useEffect(() => { let active = true; getCart().then((payload) => { if (active) setCartState({ status: 'success', items: mapCart(payload) }) }).catch((error: unknown) => { if (active) setCartState(error instanceof ApiError && error.status === 400 ? { status: 'unavailable' } : { status: 'error' }) }); return () => { active = false } }, [])
+  useEffect(() => { let active = true; getCart().then((payload) => { if (active) { setCartState({ status: 'success', items: mapCart(payload) }); notifyCartUpdated(payload) } }).catch((error: unknown) => { if (active) setCartState(error instanceof ApiError && error.status === 400 ? { status: 'unavailable' } : { status: 'error' }) }); return () => { active = false } }, [])
   async function changeQuantity(item: CartItem, quantity: number) {
-    try { setCartState({ status: 'success', items: mapCart(await updateCartItem(item.id, quantity)) }) }
-    catch (error) { notify({ tone: 'error', title: 'تغییر تعداد انجام نشد', message: error instanceof ApiError ? error.message : 'دوباره تلاش کنید.' }); getCart().then((payload) => setCartState({ status: 'success', items: mapCart(payload) })).catch(() => setCartState({ status: 'error' })) }
+    try { const payload = await updateCartItem(item.id, quantity); setCartState({ status: 'success', items: mapCart(payload) }); notifyCartUpdated(payload) }
+    catch (error) { notify({ tone: 'error', title: 'تغییر تعداد انجام نشد', message: error instanceof ApiError ? error.message : 'دوباره تلاش کنید.' }); getCart().then((payload) => { setCartState({ status: 'success', items: mapCart(payload) }); notifyCartUpdated(payload) }).catch(() => setCartState({ status: 'error' })) }
   }
   async function removeItem(item: CartItem) {
-    try { setCartState({ status: 'success', items: mapCart(await removeCartItem(item.id)) }) }
-    catch (error) { notify({ tone: 'error', title: 'حذف انجام نشد', message: error instanceof ApiError ? error.message : 'دوباره تلاش کنید.' }); getCart().then((payload) => setCartState({ status: 'success', items: mapCart(payload) })).catch(() => setCartState({ status: 'error' })) }
+    try { const payload = await removeCartItem(item.id); setCartState({ status: 'success', items: mapCart(payload) }); notifyCartUpdated(payload) }
+    catch (error) { notify({ tone: 'error', title: 'حذف انجام نشد', message: error instanceof ApiError ? error.message : 'دوباره تلاش کنید.' }); getCart().then((payload) => { setCartState({ status: 'success', items: mapCart(payload) }); notifyCartUpdated(payload) }).catch(() => setCartState({ status: 'error' })) }
   }
   const countLabel = getCartCountLabel(cartState)
 

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Heart, Menu, Search, ShoppingBag, User } from 'lucide-react'
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '@/features/auth/useAuth'
+import { useCartCount } from '@/features/cart/cart-count-context'
 import { cn } from '@/shared/lib/cn'
 import { Icon } from '@/shared/ui/Icon'
 import { MobileMenu } from './MobileMenu'
@@ -19,6 +20,7 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [categoryNavigation, setCategoryNavigation] = useState<NavigationItem[]>([])
   const { isAuthenticated, isLoading, status } = useAuth()
+  const { itemCount } = useCartCount()
   const isAuthLoading = isLoading || status === 'loading'
   useEffect(() => { void api<Array<{ slug: string; name: string }>>('/catalog/categories/', { guest: false }).then((categories) => setCategoryNavigation(categories.map((category) => ({ label: category.name, to: `/catalog?group=${encodeURIComponent(category.slug)}` })))).catch(() => setCategoryNavigation([])) }, [])
   const navigationItems = [...primaryNavigation, ...categoryNavigation]
@@ -142,9 +144,14 @@ export function Header() {
             <Link
               to="/cart"
               aria-label="سبد خرید"
-              className={cn(iconLinkBase, 'size-10')}
+              className={cn(iconLinkBase, 'relative size-10')}
             >
               <Icon icon={ShoppingBag} size="md" />
+              {itemCount > 0 ? (
+                <span className="absolute -end-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-label leading-5 text-on-primary">
+                  {itemCount > 99 ? '۹۹+' : itemCount.toLocaleString('fa-IR')}
+                </span>
+              ) : null}
             </Link>
           </div>
         </div>
@@ -194,9 +201,14 @@ export function Header() {
             <Link
               to="/cart"
               aria-label="سبد خرید"
-              className={cn(iconLinkBase, 'size-9')}
+              className={cn(iconLinkBase, 'relative size-9')}
             >
               <Icon icon={ShoppingBag} size="md" />
+              {itemCount > 0 ? (
+                <span className="absolute -end-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-label leading-5 text-on-primary">
+                  {itemCount > 99 ? '۹۹+' : itemCount.toLocaleString('fa-IR')}
+                </span>
+              ) : null}
             </Link>
           </div>
         </div>

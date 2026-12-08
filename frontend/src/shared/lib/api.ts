@@ -104,7 +104,7 @@ export async function apiList<T>(path: string): Promise<T[]> {
     items.push(...pageData.results)
     if (pageData.next) {
       const nextUrl: URL = new URL(pageData.next, window.location.origin)
-      next = `${nextUrl.pathname}${nextUrl.search}`
+      next = `${nextUrl.pathname.replace(/^\/api\/v1/, "")}${nextUrl.search}`
     } else next = null
     pages += 1
   }

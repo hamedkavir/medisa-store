@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, apiList, ApiError } from '@/shared/lib/api'
 import { getCart } from '@/shared/lib/storefront-api'
+import { notifyCartUpdated } from '@/features/cart/cart-count-context'
 import { useAuth } from '@/features/auth/useAuth'
 import { CheckoutErrorState } from './components/CheckoutErrorState'
 import { CheckoutSkeleton } from './components/CheckoutSkeleton'
@@ -75,6 +76,12 @@ export function CheckoutPage() {
       sessionStorage.removeItem('medisa.checkout.pending')
       setPendingAttempt(false)
       idempotencyKey.current = null
+      try {
+        const updatedCart = await getCart()
+        notifyCartUpdated(updatedCart)
+      } catch {
+        // Order creation succeeded; cart refresh must not block navigation.
+      }
       if (result.payment?.redirect_url) { window.location.assign(result.payment.redirect_url); return }
       navigate(`/account/orders/${result.order.id}`)
     } catch (error) {
