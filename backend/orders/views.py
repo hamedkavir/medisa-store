@@ -35,6 +35,7 @@ from payments.services import (
     record_cod_collection,
     resolve_ambiguous_payment_without_transaction,
     review_card_transfer,
+    safe_payment_redirect_url,
     submit_card_transfer,
     void_cod_collection,
 )
@@ -53,6 +54,9 @@ def _idempotency_key(request):
 
 
 def _order_payload(order, payment, *, created, request):
+    order.refresh_from_db(fields=("status", "confirmed_at", "cancelled_at"))
+    if payment:
+        payment.refresh_from_db(fields=("status", "redirect_url"))
     return {
         "order": OrderSerializer(order, context={"request": request}).data,
         "payment": {
@@ -60,7 +64,7 @@ def _order_payload(order, payment, *, created, request):
             "attempt_number": payment.attempt_number,
             "status": payment.status,
             "amount_toman": payment.amount_toman,
-            "redirect_url": payment.redirect_url,
+            "redirect_url": safe_payment_redirect_url(order, payment),
         } if payment else None,
         "created": created,
     }
@@ -280,7 +284,14 @@ class OnlinePaymentRetryView(APIView):
             return Response({"detail": "درگاه پرداخت آنلاین در دسترس نیست."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except DjangoValidationError as error:
             raise _django_error(error) from None
-        return Response({"payment_id": payment.pk, "status": payment.status, "redirect_url": payment.redirect_url})
+        order = Order.objects.get(pk=pk)
+        payment.refresh_from_db(fields=("status", "redirect_url"))
+        order.refresh_from_db(fields=("status", "confirmed_at", "cancelled_at"))
+        return Response({
+            "payment_id": payment.pk,
+            "status": payment.status,
+            "redirect_url": safe_payment_redirect_url(order, payment),
+        })
 
 
 class AmbiguousPaymentReconciliationView(APIView):
@@ -294,7 +305,7 @@ class AmbiguousPaymentReconciliationView(APIView):
                 payment_id=payment_id,
                 actor=request.user,
                 reason=serializer.validated_data["reason"],
-                provider_checked_no_transaction=serializer.validated_data["provider_checked_no_transaction"],
+                evidence_reference=serializer.validated_data["evidence_reference"],
             )
         except DjangoValidationError as error:
             raise _django_error(error) from None
@@ -303,7 +314,7 @@ class AmbiguousPaymentReconciliationView(APIView):
 
 class AmbiguousPaymentReconciliationSerializer(serializers.Serializer):
     reason = serializers.CharField(max_length=255, allow_blank=False)
-    provider_checked_no_transaction = serializers.BooleanField()
+    evidence_reference = serializers.CharField(max_length=160, allow_blank=False)
 
 
 class CancelOrderSerializer(serializers.Serializer):

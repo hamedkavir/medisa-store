@@ -63,7 +63,10 @@ class Payment(UUIDModel):
 class PaymentEvent(UUIDModel):
     class EventType(models.TextChoices):
         CREATED = "created", _("ایجاد")
+        INITIATION_STARTED = "initiation_started", _("شروع درخواست درگاه")
+        INITIATION_ABORTED = "initiation_aborted", _("توقف پیش از ارسال به درگاه")
         INITIATED = "initiated", _("ارجاع به درگاه")
+        INITIATION_LATE_RESPONSE = "initiation_late_response", _("پاسخ دیرهنگام شروع درگاه")
         INITIATION_UNKNOWN = "initiation_unknown", _("نتیجه اتصال نامشخص")
         MANUAL_RECONCILIATION = "manual_reconciliation", _("تطبیق دستی پرداخت")
         CALLBACK = "callback", _("بازگشت درگاه")
@@ -82,6 +85,8 @@ class PaymentEvent(UUIDModel):
     event_type = models.CharField(max_length=24, choices=EventType.choices)
     idempotency_key = models.UUIDField(unique=True)
     provider_event_id = models.CharField(max_length=160, blank=True)
+    provider_transaction_id = models.CharField(max_length=160, blank=True)
+    evidence_reference = models.CharField(max_length=160, blank=True)
     outcome = models.CharField(max_length=24, blank=True)
     reason = models.CharField(max_length=255, blank=True)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="payment_events")

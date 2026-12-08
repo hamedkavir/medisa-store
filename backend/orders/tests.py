@@ -35,7 +35,9 @@ from payments.services import (
     mark_abandoned_payment_initiations,
     process_gateway_callback,
     record_cod_collection,
+    resolve_ambiguous_payment_without_transaction,
     review_card_transfer,
+    safe_payment_redirect_url,
     submit_card_transfer,
 )
 
@@ -311,6 +313,58 @@ class CommerceFlowTests(TransactionTestCase):
 
         self.assertEqual(gateway.calls, 1)
 
+    def test_late_valid_initiation_after_unknown_sets_initiated_once(self):
+        self.add_line()
+        order, payment, _ = self.checkout()
+        entered = Event()
+        release = Event()
+
+        class BlockingGateway:
+            calls = 0
+
+            def start_payment(self, **kwargs):
+                self.calls += 1
+                entered.set()
+                if not release.wait(timeout=10):
+                    raise TimeoutError("test timeout")
+                return {
+                    "gateway": "fake",
+                    "redirect_url": "https://pay.example/recovered",
+                    "transaction_id": "tx-recovered",
+                }
+
+        gateway = BlockingGateway()
+
+        def start_payment():
+            close_old_connections()
+            try:
+                return initiate_online_payment(payment.pk)
+            finally:
+                close_old_connections()
+
+        with patch("payments.services.get_gateway", return_value=gateway):
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                future = pool.submit(start_payment)
+                self.assertTrue(entered.wait(timeout=10))
+                Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.INITIATION_UNKNOWN)
+                release.set()
+                recovered = future.result(timeout=15)
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        self.assertEqual(gateway.calls, 1)
+        self.assertEqual(recovered.status, Payment.Status.INITIATED)
+        self.assertEqual(payment.status, Payment.Status.INITIATED)
+        self.assertEqual(payment.gateway_transaction_id, "tx-recovered")
+        self.assertEqual(payment.redirect_url, "https://pay.example/recovered")
+        self.assertEqual(order.status, Order.Status.PLACED)
+        self.assertTrue(
+            payment.events.filter(
+                event_type=PaymentEvent.EventType.INITIATED,
+                provider_transaction_id="tx-recovered",
+            ).exists()
+        )
+
     def test_verified_callback_resolves_ambiguous_payment(self):
         self.add_line()
         order, payment, _ = self.checkout()
@@ -331,6 +385,40 @@ class CommerceFlowTests(TransactionTestCase):
         self.assertTrue(changed)
         self.assertEqual(recovered.status, Payment.Status.SUCCEEDED)
         self.assertEqual(order.status, Order.Status.CONFIRMED)
+
+    def test_verified_callback_during_initiation_confirms_order_once(self):
+        self.add_line()
+        order, payment, _ = self.checkout()
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                process_gateway_callback({"opaque": "callback-during-init"})
+                return {
+                    "gateway": "fake",
+                    "redirect_url": "https://pay.example/during-init",
+                    "transaction_id": "tx-during-init",
+                }
+
+            def verify_callback(self, payload):
+                return VerifiedCallback(
+                    payment_id=str(payment.pk),
+                    event_id="evt-during-init",
+                    transaction_id="tx-during-init",
+                    amount_toman=payment.amount_toman,
+                    succeeded=True,
+                )
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            result = initiate_online_payment(payment.pk)
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        self.assertEqual(result.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(order.status, Order.Status.CONFIRMED)
+        self.assertEqual(order.items.get().reservation.status, InventoryReservation.Status.SECURED)
+        self.assertEqual(payment.events.filter(event_type=PaymentEvent.EventType.SUCCEEDED).count(), 1)
+        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.CALLBACK, provider_event_id="evt-during-init", outcome="succeeded").exists())
 
     def test_definite_pre_submission_failure_returns_to_pending_safely(self):
         self.add_line()
@@ -379,13 +467,19 @@ class CommerceFlowTests(TransactionTestCase):
 
         staff = get_user_model().objects.create_user(phone_number="+989121234571", is_staff=True, is_active=True)
         staff.user_permissions.add(Permission.objects.get(codename="reconcile_ambiguous_payment", content_type__app_label="payments"))
-        from payments.services import resolve_ambiguous_payment_without_transaction
         resolved, changed = resolve_ambiguous_payment_without_transaction(
-            payment_id=payment.pk, actor=staff, reason="بررسی پنل پذیرنده", provider_checked_no_transaction=True,
+            payment_id=payment.pk,
+            actor=staff,
+            reason="بررسی پنل پذیرنده",
+            evidence_reference="SUPPORT-CASE-123",
         )
         self.assertTrue(changed)
         self.assertEqual(resolved.status, Payment.Status.FAILED)
-        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.MANUAL_RECONCILIATION, outcome="provider_absent").exists())
+        event = payment.events.get(event_type=PaymentEvent.EventType.MANUAL_RECONCILIATION)
+        self.assertEqual(event.outcome, "external_evidence")
+        self.assertEqual(event.evidence_reference, "SUPPORT-CASE-123")
+        self.assertEqual(event.actor_id, staff.pk)
+        self.assertIsNotNone(event.created_at)
 
     def test_expiry_worker_marks_abandoned_payment_claim_unknown(self):
         self.add_line()
@@ -494,14 +588,286 @@ class CommerceFlowTests(TransactionTestCase):
             expires_at = order.items.get().reservation.expires_at
             expire_order_if_due(order.pk, now=expires_at + timedelta(seconds=1))
             late, changed = process_gateway_callback({"opaque": "provider-data"})
+            duplicate, changed_duplicate = process_gateway_callback({"opaque": "provider-data"})
 
         order.refresh_from_db()
+        reservation = order.items.get().reservation
+        reservation.refresh_from_db()
         self.assertFalse(changed)
-        self.assertEqual(late.status, Payment.Status.EXPIRED)
+        self.assertFalse(changed_duplicate)
+        self.assertEqual(duplicate.pk, payment.pk)
+        self.assertEqual(late.status, Payment.Status.SUCCEEDED)
         self.assertEqual(late.gateway_transaction_id, "tx-late")
+        self.assertEqual(late.redirect_url, "")
         self.assertIsNotNone(late.verified_at)
         self.assertEqual(order.status, Order.Status.CANCELLED)
-        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.REFUND_REQUIRED, provider_event_id="evt-late", outcome="verified_after_cancel").exists())
+        self.assertEqual(reservation.status, InventoryReservation.Status.EXPIRED)
+        self.assertEqual(payment.events.filter(event_type=PaymentEvent.EventType.REFUND_REQUIRED).count(), 1)
+        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.CALLBACK, provider_event_id="evt-late", outcome="verified_after_cancel").exists())
+        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.REFUND_REQUIRED, outcome="verified_after_cancel").exists())
+
+    def test_gateway_unavailable_before_submission_returns_to_pending_with_audit(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+
+        with patch("payments.services.get_gateway", side_effect=GatewayUnavailable("no adapter")):
+            with self.assertRaises(GatewayUnavailable):
+                initiate_online_payment(payment.pk)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.PENDING)
+        self.assertEqual(payment.events.filter(event_type=PaymentEvent.EventType.INITIATION_STARTED).count(), 1)
+        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.INITIATION_ABORTED, outcome="adapter_unavailable").exists())
+
+    def test_invalid_provider_response_is_ambiguous_and_preserves_transaction_evidence(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                return {"gateway": "fake", "transaction_id": "tx-invalid"}
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            with self.assertRaises(GatewayInitiationUnknown):
+                initiate_online_payment(payment.pk)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.INITIATION_UNKNOWN)
+        self.assertEqual(payment.gateway_transaction_id, "")
+        event = payment.events.get(event_type=PaymentEvent.EventType.INITIATION_UNKNOWN, outcome="ambiguous_response")
+        self.assertEqual(event.provider_transaction_id, "tx-invalid")
+
+    def test_late_successful_initiation_after_cancellation_is_audited_without_reactivation(self):
+        self.add_line()
+        order, payment, _ = self.checkout()
+        reservation = order.items.get().reservation
+        customer = self.customer
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                cancel_order(order_id=order.pk, actor=customer, reason="لغو هم‌زمان")
+                return {"gateway": "fake", "redirect_url": "https://pay.example/late-cancel", "transaction_id": "tx-cancel"}
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            late = initiate_online_payment(payment.pk)
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        reservation.refresh_from_db()
+        self.assertEqual(late.status, Payment.Status.CANCELLED)
+        self.assertEqual(payment.status, Payment.Status.CANCELLED)
+        self.assertEqual(payment.gateway_transaction_id, "tx-cancel")
+        self.assertEqual(payment.redirect_url, "")
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(reservation.status, InventoryReservation.Status.RELEASED)
+        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.INITIATION_LATE_RESPONSE, provider_transaction_id="tx-cancel", outcome="late_response").exists())
+
+    def test_conflicting_initiation_transaction_is_not_overwritten(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                Payment.objects.filter(pk=payment.pk).update(gateway_transaction_id="tx-existing")
+                return {"gateway": "fake", "redirect_url": "https://pay.example/conflict", "transaction_id": "tx-new"}
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            with self.assertRaises(GatewayInitiationUnknown):
+                initiate_online_payment(payment.pk)
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.INITIATION_UNKNOWN)
+        self.assertEqual(payment.gateway_transaction_id, "tx-existing")
+        self.assertEqual(payment.redirect_url, "")
+        event = payment.events.get(event_type=PaymentEvent.EventType.INITIATION_LATE_RESPONSE, outcome="transaction_conflict")
+        self.assertEqual(event.provider_transaction_id, "tx-new")
+
+    def test_successful_callback_after_cancellation_sets_payment_succeeded_and_refunds_once(self):
+        self.add_line()
+        order, payment, _ = self.checkout()
+        reservation = order.items.get().reservation
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                return {"gateway": "fake", "redirect_url": "https://pay.example/cancel-callback", "transaction_id": "tx-cancel-callback"}
+
+            def verify_callback(self, payload):
+                return VerifiedCallback(
+                    payment_id=str(payment.pk),
+                    event_id="evt-cancel-callback",
+                    transaction_id="tx-cancel-callback",
+                    amount_toman=payment.amount_toman,
+                    succeeded=True,
+                    reference="ref-cancel",
+                )
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            initiate_online_payment(payment.pk)
+            cancel_order(order_id=order.pk, actor=self.customer, reason="لغو سفارش")
+            paid, changed = process_gateway_callback({"opaque": "provider"})
+            duplicate, changed_duplicate = process_gateway_callback({"opaque": "provider"})
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        reservation.refresh_from_db()
+        self.assertFalse(changed)
+        self.assertFalse(changed_duplicate)
+        self.assertEqual(duplicate.pk, payment.pk)
+        self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
+        self.assertEqual(payment.gateway_transaction_id, "tx-cancel-callback")
+        self.assertEqual(payment.redirect_url, "")
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertEqual(reservation.status, InventoryReservation.Status.RELEASED)
+        self.assertEqual(payment.events.filter(event_type=PaymentEvent.EventType.REFUND_REQUIRED).count(), 1)
+        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.CALLBACK, provider_event_id="evt-cancel-callback", outcome="verified_after_cancel").exists())
+
+    def test_failed_callback_after_cancellation_is_audited(self):
+        self.add_line()
+        order, payment, _ = self.checkout()
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                return {"gateway": "fake", "redirect_url": "https://pay.example/cancel-fail", "transaction_id": "tx-cancel-fail"}
+
+            def verify_callback(self, payload):
+                return VerifiedCallback(
+                    payment_id=str(payment.pk),
+                    event_id="evt-cancel-fail",
+                    transaction_id="tx-cancel-fail",
+                    amount_toman=payment.amount_toman,
+                    succeeded=False,
+                )
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            initiate_online_payment(payment.pk)
+            cancel_order(order_id=order.pk, actor=self.customer, reason="لغو سفارش")
+            failed, changed = process_gateway_callback({"opaque": "provider"})
+
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        self.assertFalse(changed)
+        self.assertEqual(payment.status, Payment.Status.CANCELLED)
+        self.assertEqual(order.status, Order.Status.CANCELLED)
+        self.assertTrue(payment.events.filter(event_type=PaymentEvent.EventType.CALLBACK, provider_event_id="evt-cancel-fail", outcome="failed_after_terminal").exists())
+
+    def test_callback_rejects_amount_and_transaction_mismatch(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+
+        class InitGateway:
+            def start_payment(self, **kwargs):
+                return {"gateway": "fake", "redirect_url": "https://pay.example/mismatch", "transaction_id": "tx-mismatch"}
+
+        with patch("payments.services.get_gateway", return_value=InitGateway()):
+            initiate_online_payment(payment.pk)
+
+        class BadAmountGateway:
+            def verify_callback(self, payload):
+                return VerifiedCallback(str(payment.pk), "evt-bad-amount", "tx-mismatch", payment.amount_toman + 1, True)
+
+        with patch("payments.services.get_gateway", return_value=BadAmountGateway()):
+            with self.assertRaises(ValidationError):
+                process_gateway_callback({})
+        payment.refresh_from_db()
+        self.assertEqual(payment.status, Payment.Status.INITIATED)
+        self.assertFalse(payment.events.filter(provider_event_id="evt-bad-amount").exists())
+
+        class BadTransactionGateway:
+            def verify_callback(self, payload):
+                return VerifiedCallback(str(payment.pk), "evt-bad-transaction", "tx-other", payment.amount_toman, True)
+
+        with patch("payments.services.get_gateway", return_value=BadTransactionGateway()):
+            with self.assertRaises(ValidationError):
+                process_gateway_callback({})
+        payment.refresh_from_db()
+        self.assertEqual(payment.gateway_transaction_id, "tx-mismatch")
+
+    def test_manual_reconciliation_requires_evidence_and_is_idempotent(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                raise TimeoutError("lost")
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            with self.assertRaises(GatewayInitiationUnknown):
+                initiate_online_payment(payment.pk)
+
+        staff = get_user_model().objects.create_user(phone_number="+989121234572", is_staff=True, is_active=True)
+        staff.user_permissions.add(Permission.objects.get(codename="reconcile_ambiguous_payment", content_type__app_label="payments"))
+        with self.assertRaises(ValidationError):
+            resolve_ambiguous_payment_without_transaction(payment_id=payment.pk, actor=staff, reason="", evidence_reference="CASE-1")
+        with self.assertRaises(ValidationError):
+            resolve_ambiguous_payment_without_transaction(payment_id=payment.pk, actor=staff, reason="reason", evidence_reference="")
+        resolved, changed = resolve_ambiguous_payment_without_transaction(
+            payment_id=payment.pk,
+            actor=staff,
+            reason="بررسی پنل پذیرنده",
+            evidence_reference="CASE-1",
+        )
+        duplicate, changed_duplicate = resolve_ambiguous_payment_without_transaction(
+            payment_id=payment.pk,
+            actor=staff,
+            reason="بررسی پنل پذیرنده",
+            evidence_reference="CASE-1",
+        )
+        self.assertTrue(changed)
+        self.assertFalse(changed_duplicate)
+        self.assertEqual(duplicate.pk, payment.pk)
+        self.assertEqual(resolved.status, Payment.Status.FAILED)
+        events = payment.events.filter(event_type=PaymentEvent.EventType.MANUAL_RECONCILIATION)
+        self.assertEqual(events.count(), 1)
+        event = events.get()
+        self.assertEqual(event.outcome, "external_evidence")
+        self.assertEqual(event.evidence_reference, "CASE-1")
+        self.assertEqual(event.actor_id, staff.pk)
+        self.assertIsNotNone(event.created_at)
+
+    def test_manual_reconciliation_rejects_unauthorized_wrong_state_and_existing_transaction(self):
+        self.add_line()
+        _, payment, _ = self.checkout()
+        staff = get_user_model().objects.create_user(phone_number="+989121234573", is_staff=True, is_active=True)
+        with self.assertRaises(ValidationError):
+            resolve_ambiguous_payment_without_transaction(payment_id=payment.pk, actor=staff, reason="reason", evidence_reference="CASE-2")
+
+        staff.user_permissions.add(Permission.objects.get(codename="reconcile_ambiguous_payment", content_type__app_label="payments"))
+        with self.assertRaises(ValidationError):
+            resolve_ambiguous_payment_without_transaction(payment_id=payment.pk, actor=staff, reason="reason", evidence_reference="CASE-2")
+
+        Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.INITIATING)
+        Payment.objects.filter(pk=payment.pk).update(
+            status=Payment.Status.INITIATION_UNKNOWN,
+            gateway_transaction_id="tx-existing",
+        )
+        with self.assertRaises(ValidationError):
+            resolve_ambiguous_payment_without_transaction(payment_id=payment.pk, actor=staff, reason="reason", evidence_reference="CASE-2")
+
+    def test_safe_redirect_url_only_for_initiated_placed_order(self):
+        self.add_line()
+        order, payment, _ = self.checkout()
+
+        class Gateway:
+            def start_payment(self, **kwargs):
+                return {"gateway": "fake", "redirect_url": "https://pay.example/safe", "transaction_id": "tx-safe"}
+
+        with patch("payments.services.get_gateway", return_value=Gateway()):
+            initiate_online_payment(payment.pk)
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        self.assertEqual(safe_payment_redirect_url(order, payment), "https://pay.example/safe")
+
+        Payment.objects.filter(pk=payment.pk).update(redirect_url="http://pay.example/insecure")
+        payment.refresh_from_db()
+        self.assertEqual(safe_payment_redirect_url(order, payment), "")
+
+        Payment.objects.filter(pk=payment.pk).update(
+            redirect_url="https://pay.example/safe",
+            status=Payment.Status.FAILED,
+        )
+        payment.refresh_from_db()
+        self.assertEqual(safe_payment_redirect_url(order, payment), "")
+
+        cancel_order(order_id=order.pk, actor=self.customer, reason="لغو")
+        order.refresh_from_db()
+        payment.refresh_from_db()
+        self.assertEqual(safe_payment_redirect_url(order, payment), "")
 
     def test_card_transfer_review_is_audited_private_and_does_not_extend_expiry(self):
         self.add_line()
