@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { TouchEvent } from 'react'
 import { ImageOff } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Icon } from '@/shared/ui/Icon'
@@ -36,10 +37,15 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
     setActiveIndex((current) => (current + 1) % images.length)
   }
 
-  function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+  function handleTouchEnd(event: TouchEvent<HTMLDivElement>) {
     if (touchStart === null || images.length < 2) return
-    const delta = event.changedTouches[0]?.clientX - touchStart
-    if (typeof delta === 'number' && Math.abs(delta) > 45) {
+    const endX = event.changedTouches[0]?.clientX
+    if (endX === undefined) {
+      setTouchStart(null)
+      return
+    }
+    const delta = endX - touchStart
+    if (Math.abs(delta) > 45) {
       if (delta > 0) showPrevious()
       else showNext()
     }
