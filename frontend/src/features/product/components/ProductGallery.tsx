@@ -12,10 +12,11 @@ export interface ProductGalleryProps {
 
 export function ProductGallery({ images, title }: ProductGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0)
+  const [touchStart, setTouchStart] = useState<number | null>(null)
 
   if (images.length === 0) {
     return (
-      <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-gutter-sm border border-outline-variant bg-surface-container p-gutter-lg text-center">
+      <div className="flex aspect-[4/5] max-h-[680px] w-full flex-col items-center justify-center gap-gutter-sm rounded-md border border-outline-variant bg-warm-ivory p-gutter-lg text-center">
         <Icon icon={ImageOff} size="lg" className="text-on-surface-muted" />
         <p className="font-body text-body-sm text-on-surface-muted">
           تصویری برای این محصول ثبت نشده است.
@@ -27,10 +28,28 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
   const safeIndex = Math.min(activeIndex, images.length - 1)
   const activeImage = images[safeIndex]
 
+  function showPrevious() {
+    setActiveIndex((current) => (current - 1 + images.length) % images.length)
+  }
+
+  function showNext() {
+    setActiveIndex((current) => (current + 1) % images.length)
+  }
+
+  function handleTouchEnd(event: React.TouchEvent<HTMLDivElement>) {
+    if (touchStart === null || images.length < 2) return
+    const delta = event.changedTouches[0]?.clientX - touchStart
+    if (typeof delta === 'number' && Math.abs(delta) > 45) {
+      if (delta > 0) showPrevious()
+      else showNext()
+    }
+    setTouchStart(null)
+  }
+
   return (
-    <div className="flex flex-col-reverse gap-gutter-sm lg:flex-row lg:items-start lg:gap-gutter-md">
+    <div className="flex min-w-0 flex-col-reverse gap-gutter-md lg:flex-row lg:items-start lg:gap-gutter-md">
       {images.length > 1 ? (
-        <div className="no-scrollbar flex gap-gutter-sm overflow-x-auto pb-gutter-xs lg:w-20 lg:flex-col lg:overflow-visible lg:pb-0">
+        <div className="no-scrollbar flex gap-gutter-sm overflow-x-auto pb-1 lg:w-[76px] lg:shrink-0 lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden lg:pb-0">
           {images.map((image, index) => {
             const selected = index === safeIndex
 
@@ -42,10 +61,10 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
                 aria-pressed={selected}
                 onClick={() => setActiveIndex(index)}
                 className={cn(
-                  'aspect-[3/4] w-16 shrink-0 overflow-hidden rounded-sm border bg-surface-white transition-colors duration-state-change lg:w-full',
+                  'aspect-[4/5] w-[62px] shrink-0 overflow-hidden rounded-sm border-2 bg-warm-ivory transition duration-150 lg:w-full',
                   selected
-                    ? 'border-primary'
-                    : 'border-outline-variant hover:border-primary',
+                    ? 'border-dusty-pink shadow-sm'
+                    : 'border-transparent hover:border-dusty-pink/60',
                 )}
               >
                 <ResilientImage src={image.src} alt={image.alt} fit="cover" />
@@ -55,14 +74,40 @@ export function ProductGallery({ images, title }: ProductGalleryProps) {
         </div>
       ) : null}
 
-      <div className="min-w-0 flex-1 overflow-hidden rounded-sm border border-outline-variant bg-surface-white">
-        <div className="aspect-[3/4]">
+      <div className="relative min-w-0 flex-1">
+        <div
+          className="mx-auto aspect-[4/5] max-h-[680px] w-full overflow-hidden rounded-md border border-outline-variant/70 bg-warm-ivory"
+          onTouchStart={(event) => setTouchStart(event.touches[0]?.clientX ?? null)}
+          onTouchEnd={handleTouchEnd}
+        >
           <ResilientImage
             src={activeImage?.src}
             alt={activeImage?.alt ?? title}
             fit="cover"
           />
         </div>
+        {images.length > 1 ? (
+          <>
+            <span className="absolute bottom-3 start-3 rounded-full bg-white/90 px-3 py-1 font-label text-label-sm text-on-surface shadow-sm backdrop-blur">
+              {safeIndex + 1} / {images.length}
+            </span>
+            <div className="mt-3 flex justify-center gap-1.5 lg:hidden" aria-label="موقعیت تصویر">
+              {images.map((image, index) => (
+                <button
+                  key={image.id ?? `dot-${index}`}
+                  type="button"
+                  aria-label={`تصویر ${index + 1}`}
+                  aria-pressed={index === safeIndex}
+                  onClick={() => setActiveIndex(index)}
+                  className={cn(
+                    'h-1.5 rounded-full transition-all',
+                    index === safeIndex ? 'w-6 bg-dusty-pink-deep' : 'w-1.5 bg-outline-variant',
+                  )}
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
       </div>
     </div>
   )
