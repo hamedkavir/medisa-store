@@ -9,6 +9,12 @@ from locations.views import CityListView, ProvinceListView
 from catalog.public_api import PublicBrandList, PublicCategoryList, PublicCollectionList, PublicProductDetail, PublicProductList
 from wishlists.views import WishlistItemDeleteView, WishlistMergeView, WishlistView
 from catalog.admin_api import (
+    AdminBrandDeactivateView,
+    AdminBrandDetailView,
+    AdminBrandListCreateView,
+    AdminCategoryDeactivateView,
+    AdminCategoryDetailView,
+    AdminCategoryListCreateView,
     AdminProductDeactivateView,
     AdminProductDetailView,
     AdminProductListCreateView,
@@ -77,5 +83,36 @@ urlpatterns = [
         "admin/catalog/products/<uuid:pk>/deactivate/",
         AdminProductDeactivateView.as_view(),
         name="admin-product-deactivate",
+    ),
+
+    path(
+        "admin/catalog/categories/",
+        AdminCategoryListCreateView.as_view(),
+        name="admin-category-list",
+    ),
+    path(
+        "admin/catalog/categories/<uuid:pk>/",
+        AdminCategoryDetailView.as_view(),
+        name="admin-category-detail",
+    ),
+    path(
+        "admin/catalog/categories/<uuid:pk>/deactivate/",
+        AdminCategoryDeactivateView.as_view(),
+        name="admin-category-deactivate",
+    ),
+    path(
+        "admin/catalog/brands/",
+        AdminBrandListCreateView.as_view(),
+        name="admin-brand-list",
+    ),
+    path(
+        "admin/catalog/brands/<uuid:pk>/",
+        AdminBrandDetailView.as_view(),
+        name="admin-brand-detail",
+    ),
+    path(
+        "admin/catalog/brands/<uuid:pk>/deactivate/",
+        AdminBrandDeactivateView.as_view(),
+        name="admin-brand-deactivate",
     ),
 ]
