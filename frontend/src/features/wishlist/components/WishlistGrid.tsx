@@ -11,7 +11,7 @@ export function WishlistGrid({
   onMoveToCart,
 }: WishlistGridProps) {
   return (
-    <div className="grid grid-cols-2 gap-gutter-sm sm:grid-cols-3 sm:gap-gutter-md xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-x-gutter-sm gap-y-gutter-lg sm:grid-cols-3 sm:gap-x-gutter-md xl:grid-cols-4">
       {items.map((item) => (
         <WishlistItemCard
           key={item.id}

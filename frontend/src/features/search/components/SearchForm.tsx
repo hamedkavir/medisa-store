@@ -91,15 +91,10 @@ export function SearchForm({
 
       <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
         <div className="flex flex-wrap items-center gap-gutter-sm">
-          <span className="inline-flex items-center gap-gutter-xs font-label text-label-md text-on-surface-muted">
-            <Icon
-              icon={recentSearches.length > 0 ? History : Sparkles}
-              size="sm"
-            />
-            {recentSearches.length > 0
-              ? 'جستجوهای اخیر:'
-              : 'جستجوهای پیشنهادی:'}
-          </span>
+          {terms.length > 0 ? <span className="inline-flex items-center gap-gutter-xs font-label text-label-md text-on-surface-muted">
+            <Icon icon={recentSearches.length > 0 ? History : Sparkles} size="sm" />
+            {recentSearches.length > 0 ? 'جستجوهای اخیر:' : 'دسته‌های موجود:'}
+          </span> : null}
 
           {terms.map((term) => (
             <button

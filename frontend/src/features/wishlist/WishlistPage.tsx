@@ -80,11 +80,8 @@ export function WishlistPage() {
     catch (error) { notify({ tone: 'error', title: 'افزودن انجام نشد', message: error instanceof ApiError ? error.message : 'دوباره تلاش کنید.' }) }
   }
   return (
-    <section className="mx-auto w-full max-w-7xl px-page-margin-mobile py-section lg:px-page-margin">
-      <nav
-        aria-label="مسیر صفحه"
-        className="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-on-surface-muted"
-      >
+    <section className="container-editorial page-shell">
+      <nav aria-label="مسیر صفحه" className="breadcrumb">
         <Link
           to="/"
           className="transition-colors duration-state-change hover:text-on-surface"
@@ -95,8 +92,9 @@ export function WishlistPage() {
         <span className="text-on-surface">علاقه‌مندی‌ها</span>
       </nav>
 
-      <header className="mt-gutter-md flex flex-col gap-gutter-sm">
-        <h1 className="font-display text-display-lg-mobile text-on-surface text-balance lg:text-display-lg">
+      <header className="page-header mt-gutter-md flex flex-col gap-gutter-sm">
+        <span className="eyebrow">SAVED / MEDISA</span>
+        <h1 className="editorial-title text-display-lg-mobile text-on-surface lg:text-display-lg">
           علاقه‌مندی‌های من
         </h1>
         <p className="max-w-prose font-body text-body-lg text-on-surface-muted text-pretty">

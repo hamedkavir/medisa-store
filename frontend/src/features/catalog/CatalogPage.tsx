@@ -77,10 +77,10 @@ export function CatalogPage() {
 
   const pageTitle = activeCategory
     ? activeCategory.name
-    : 'کاتالوگ پوشاک زنانه'
+    : 'همه محصولات مدیسا'
   const pageDescription = activeCategory
     ? `مرور ${activeCategory.name} در کالکشن مدیسا و انتخاب دقیق‌تر با فیلترهای قیمت و ویژگی‌های محصول.`
-    : 'مجموعه پوشاک زنانه مدیسا را با فیلترهای قیمت و ویژگی‌های قابل فیلتر مرور کنید.'
+    : 'محصولات موجود مدیسا را با مرتب‌سازی و فیلترهای قابل پشتیبانی مرور کنید.'
 
   const priceLabel =
     minPrice !== null && maxPrice !== null
@@ -175,24 +175,11 @@ export function CatalogPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-page-margin-mobile py-section lg:px-page-margin">
-      <nav
-        aria-label="مسیر صفحه"
-        className="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-on-surface-muted"
-      >
-        <Link
-          to="/"
-          className="transition-colors duration-state-change hover:text-on-surface"
-        >
-          خانه
-        </Link>
+    <section className="container-editorial page-shell">
+      <nav aria-label="مسیر صفحه" className="breadcrumb">
+        <Link to="/">خانه</Link>
         <span aria-hidden="true">/</span>
-        <Link
-          to="/catalog"
-          className="transition-colors duration-state-change hover:text-on-surface"
-        >
-          کاتالوگ
-        </Link>
+        <Link to="/catalog">کاتالوگ</Link>
         {activeCategory ? (
           <>
             <span aria-hidden="true">/</span>
@@ -201,20 +188,26 @@ export function CatalogPage() {
         ) : null}
       </nav>
 
-      <header className="mt-gutter-md flex flex-col gap-gutter-sm">
-        <h1 className="font-display text-display-lg-mobile text-on-surface text-balance lg:text-display-lg">
-          {pageTitle}
-        </h1>
-        <p className="max-w-prose font-body text-body-lg text-on-surface-muted text-pretty">
-          {pageDescription}
+      <header className="page-header mt-gutter-md flex flex-col gap-gutter-md lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex max-w-3xl flex-col gap-gutter-sm">
+          <span className="eyebrow">MEDISA / COLLECTION</span>
+          <h1 className="editorial-title text-display-lg-mobile text-on-surface lg:text-display-lg">
+            {pageTitle}
+          </h1>
+          <p className="max-w-prose font-body text-body-lg text-on-surface-muted text-pretty">
+            {pageDescription}
+          </p>
+        </div>
+        <p className="shrink-0 font-label text-label-md text-on-surface-muted tabular-nums" aria-live="polite">
+          {resultCount === null ? 'در حال بارگذاری…' : `${formatNumberFa(resultCount)} محصول`}
         </p>
       </header>
 
       <nav
         aria-label="دسته‌بندی محصولات"
-        className="no-scrollbar mt-gutter-lg flex gap-gutter-sm overflow-x-auto pb-gutter-xs lg:flex-wrap lg:overflow-visible"
+        className="no-scrollbar mt-gutter-md flex gap-gutter-lg overflow-x-auto border-b border-outline-variant lg:flex-wrap lg:overflow-visible"
       >
-        {[{ id: 'all', slug: '', name: 'همه پوشاک' }, ...categories].map((category) => {
+        {[{ id: 'all', slug: '', name: 'همه محصولات' }, ...categories].map((category) => {
           const isActive = (activeCategory?.slug ?? '') === category.slug
 
           return (
@@ -223,10 +216,10 @@ export function CatalogPage() {
               to={categoryHref(category.slug || undefined)}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'shrink-0 rounded-sm border px-gutter-md py-gutter-sm font-label text-label-lg transition-colors duration-state-change',
+                '-mb-px shrink-0 border-b-2 pb-gutter-sm font-label text-label-md transition-colors duration-200',
                 isActive
-                  ? 'border-primary bg-primary text-on-primary'
-                  : 'border-outline-variant bg-surface-white text-on-surface hover:border-primary',
+                  ? 'border-primary text-on-surface'
+                  : 'border-transparent text-on-surface-muted hover:border-outline hover:text-on-surface',
               )}
             >
               {category.name}
@@ -235,12 +228,10 @@ export function CatalogPage() {
         })}
       </nav>
 
-      <div className="mt-gutter-xl grid gap-gutter-xl lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
+      <div className="mt-gutter-xl grid gap-gutter-xl lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
         <aside className="hidden lg:block">
-          <div className="sticky top-24">
-            <h2 className="font-title text-title-lg text-on-surface">
-              فیلترها
-            </h2>
+          <div className="sticky top-28 border-t border-outline-variant pt-gutter-md">
+            <h2 className="eyebrow">فیلترها</h2>
             <div className="mt-gutter-md">
               <FilterPanel
                 filters={filters}
@@ -254,14 +245,9 @@ export function CatalogPage() {
         </aside>
 
         <div className="min-w-0">
-          <div className="flex flex-col gap-gutter-sm border-y border-outline-variant py-gutter-sm sm:flex-row sm:items-center sm:justify-between">
-            <p
-              className="font-label text-label-md text-on-surface-muted"
-              aria-live="polite"
-            >
-              {resultCount === null
-                ? 'در حال بارگذاری…'
-                : `${formatNumberFa(resultCount)} محصول`}
+          <div className="flex flex-col gap-gutter-sm border-b border-outline-variant pb-gutter-sm sm:flex-row sm:items-center sm:justify-between">
+            <p className="font-label text-label-md text-on-surface-muted" aria-live="polite">
+              {resultCount === null ? 'در حال بارگذاری…' : `${formatNumberFa(resultCount)} محصول`}
             </p>
 
             <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-center">
@@ -292,7 +278,7 @@ export function CatalogPage() {
                   id="catalog-sort"
                   value={sort}
                   onChange={handleSortChange}
-                  className="h-9 w-full cursor-pointer appearance-none rounded-sm border border-outline-variant bg-surface-white pe-9 ps-gutter-md font-label text-label-md text-on-surface transition-colors duration-state-change focus:border-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-primary sm:w-auto"
+                  className="h-10 w-full cursor-pointer appearance-none border-0 border-b border-outline-variant bg-transparent pe-7 ps-0 font-label text-label-md text-on-surface transition-colors duration-200 focus:border-primary focus:outline-none focus-visible:ring-0 sm:w-auto"
                 >
                   {sortOptions.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -303,7 +289,7 @@ export function CatalogPage() {
                 <Icon
                   icon={ChevronDown}
                   size="sm"
-                  className="pointer-events-none absolute end-gutter-sm top-1/2 -translate-y-1/2 text-on-surface-muted"
+                  className="pointer-events-none absolute end-0 top-1/2 -translate-y-1/2 text-on-surface-muted"
                 />
               </div>
             </div>
@@ -335,6 +321,7 @@ export function CatalogPage() {
         title="فیلترها"
         description="بازه قیمت و ویژگی‌های قابل فیلتر را انتخاب کنید."
         size="md"
+        variant="drawer"
         footer={
           <Button size="sm" onClick={() => setIsFilterModalOpen(false)}>
             مشاهده نتایج

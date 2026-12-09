@@ -5,15 +5,7 @@ import { SearchForm } from './components/SearchForm'
 import { SearchResults } from './components/SearchResults'
 import type { SearchLoadState } from './types'
 import { listProductsPage } from '@/shared/lib/storefront-api'
-
-const suggestedSearches = [
-  'مانتو',
-  'پیراهن',
-  'شلوار',
-  'دامن',
-  'اکسسوری',
-  'تخفیف‌ها',
-]
+import { api } from '@/shared/lib/api'
 
 function getResultSummary(state: SearchLoadState): string | null {
   switch (state.status) {
@@ -31,9 +23,17 @@ function getResultSummary(state: SearchLoadState): string | null {
 export function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [recentSearches, setRecentSearches] = useState<string[]>([])
+  const [suggestedSearches, setSuggestedSearches] = useState<string[]>([])
   const [searchResult, setSearchResult] = useState<{ query: string; state: SearchLoadState }>({ query: '', state: { status: 'idle' } })
 
   const urlQuery = searchParams.get('q')?.trim() ?? ''
+  useEffect(() => {
+    let active = true
+    api<Array<{ name: string }>>('/catalog/categories/', { guest: false })
+      .then((categories) => { if (active) setSuggestedSearches(categories.map((category) => category.name)) })
+      .catch(() => { if (active) setSuggestedSearches([]) })
+    return () => { active = false }
+  }, [])
   useEffect(() => {
     if (!urlQuery) return
     let active = true
@@ -73,11 +73,8 @@ export function SearchPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-page-margin-mobile py-section lg:px-page-margin">
-      <nav
-        aria-label="مسیر صفحه"
-        className="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-on-surface-muted"
-      >
+    <section className="container-editorial page-shell">
+      <nav aria-label="مسیر صفحه" className="breadcrumb">
         <Link
           to="/"
           className="transition-colors duration-state-change hover:text-on-surface"
@@ -88,9 +85,10 @@ export function SearchPage() {
         <span className="text-on-surface">جستجو</span>
       </nav>
 
-      <div className="mt-gutter-md border border-outline-variant bg-surface-white p-gutter-lg lg:p-gutter-xl">
+      <div className="page-header mt-gutter-md bg-surface-container-low p-gutter-lg lg:p-gutter-xl">
         <header className="flex flex-col gap-gutter-xs">
-          <h1 className="font-headline text-headline-md text-on-surface">
+          <span className="eyebrow">SEARCH / MEDISA</span>
+          <h1 className="editorial-title text-headline-lg-mobile text-on-surface lg:text-headline-lg">
             جستجو در مدیسا
           </h1>
           <p className="font-body text-body-md text-on-surface-muted">

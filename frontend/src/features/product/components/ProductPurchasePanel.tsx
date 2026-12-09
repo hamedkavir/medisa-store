@@ -32,7 +32,7 @@ export function ProductPurchasePanel({
   const hasOptions = product.variants.length > 1
 
   return (
-    <div className="flex flex-col gap-gutter-md rounded-md border border-outline-variant/80 bg-surface-white p-gutter-md shadow-sm sm:p-gutter-lg lg:gap-gutter-lg lg:p-gutter-xl">
+    <div className="flex flex-col gap-gutter-md">
       <ProductSummary product={product} />
 
       {hasOptions ? (
@@ -42,7 +42,7 @@ export function ProductPurchasePanel({
             aria-label="انتخاب مدل محصول"
             value={selectedColor}
             onChange={(event) => onColorChange(event.target.value)}
-            className="h-12 rounded-sm border border-outline-variant bg-warm-ivory px-gutter-sm text-body-md outline-none transition focus:border-dusty-pink-deep"
+            className="h-10 rounded-none border border-outline-variant bg-surface-container-low px-gutter-sm text-body-sm outline-none transition focus:border-primary focus:ring-1 focus:ring-primary"
             disabled={product.variants.every((variant) => variant.available_quantity <= 0)}
           >
             {product.variants.map((variant) => (
@@ -54,7 +54,7 @@ export function ProductPurchasePanel({
         </label>
       ) : null}
 
-      <div className="flex flex-col gap-gutter-md border-t border-outline-variant/70 pt-gutter-md">
+      <div className="flex flex-col gap-gutter-sm border-t border-outline-variant/70 pt-gutter-md">
         <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
           <span className="font-label text-label-md text-on-surface">تعداد</span>
           <QuantitySelector
@@ -62,6 +62,7 @@ export function ProductPurchasePanel({
             max={maxQuantity}
             onChange={onQuantityChange}
             disabled={!inStock}
+          compact
           />
         </div>
 
@@ -74,7 +75,7 @@ export function ProductPurchasePanel({
         <button
           type="button"
           onClick={onWishlist}
-          className="flex h-11 items-center justify-center gap-2 rounded-sm border border-dusty-pink/70 bg-dusty-pink-tint font-label text-label-md text-dusty-pink-deep transition hover:bg-dusty-pink/30"
+          className="flex h-11 items-center justify-center gap-2 rounded-full border border-dusty-pink/70 bg-dusty-pink-tint font-label text-label-md text-on-surface transition-colors hover:bg-dusty-pink/30"
         >
           <Heart size={17} strokeWidth={1.7} />
           افزودن به علاقه‌مندی‌ها

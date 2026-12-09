@@ -210,55 +210,74 @@ export function LoginPage() {
   }
 
   return (
-    <section className="mx-auto flex min-h-[60svh] w-full max-w-7xl items-center justify-center px-page-margin-mobile py-section lg:px-page-margin">
-      <div className="w-full max-w-md rounded-sm border border-outline-variant bg-surface-white p-gutter-lg lg:p-gutter-xl">
-        <div className="flex flex-col items-center gap-gutter-xs border-b border-outline-variant pb-gutter-md text-center">
-          <span
-            dir="ltr"
-            className="font-brand text-brand-wordmark uppercase tracking-widest text-on-surface"
-          >
-            MEDISA
-          </span>
-          <span className="font-body text-body-sm text-on-surface-muted">
-            «استایل تو، امضای تو»
-          </span>
+    <section className="container-editorial page-shell">
+      <div className="grid overflow-hidden border border-outline-variant bg-surface-white lg:grid-cols-[1.05fr_1fr]">
+        <div className="relative hidden min-h-[640px] flex-col justify-between overflow-hidden bg-surface-container p-section lg:flex">
+          <div className="pointer-events-none absolute -start-24 -top-24 size-80 rounded-full bg-dusty-pink/30 blur-2xl" />
+          <div className="pointer-events-none absolute -bottom-28 -end-20 size-96 rounded-full bg-soft-sage/30 blur-3xl" />
+          <span className="eyebrow relative">MEDISA / ACCOUNT</span>
+          <div className="relative flex flex-col gap-gutter-md">
+            <span dir="ltr" className="editorial-serif text-[clamp(3rem,6vw,5.5rem)] leading-none tracking-[0.18em] text-on-surface">
+              MEDISA
+            </span>
+            <p className="editorial-title max-w-sm text-headline-lg text-on-surface">
+              استایل تو، امضای تو
+            </p>
+            <p className="max-w-sm font-body text-body-md leading-7 text-on-surface-muted">
+              وارد حساب مدیسا شو، سفارش‌هایت را دنبال کن و انتخاب‌های ذخیره‌شده‌ات را در یک‌جا ببین.
+            </p>
+          </div>
+          <p className="relative font-body text-body-sm text-on-surface-muted">
+            ورود امن با کد یک‌بارمصرف؛ بدون رمز عبور.
+          </p>
         </div>
 
-        <div className="mt-gutter-lg">
-          {step === 'phone' ? (
-            <PhoneStep
-              phone={phone}
-              phoneInputRef={phoneInputRef}
-              phoneError={phoneError}
-              errorMessage={errorMessage}
-              infoMessage={infoMessage}
-              isSubmitting={isRequesting}
-              onPhoneChange={setPhone}
-              onSubmit={handlePhoneSubmit}
-            />
-          ) : null}
+        <div className="flex items-center justify-center p-gutter-lg lg:p-section">
+          <div className="w-full max-w-md">
+            <div className="flex flex-col items-center gap-gutter-xs pb-gutter-md text-center lg:items-start lg:text-start">
+              <span className="eyebrow lg:hidden">MEDISA / ACCOUNT</span>
+              <span className="font-body text-body-sm text-on-surface-muted">
+                «استایل تو، امضای تو»
+              </span>
+            </div>
 
-          {step === 'otp' ? (
-            <OtpStep
-              phoneDisplay={formatIranianMobile(normalizedPhone)}
-              otpDigits={otpDigits}
-              otpInputKey={otpInputKey}
-              otpError={otpError}
-              errorMessage={errorMessage}
-              infoMessage={infoMessage}
-              resendSeconds={resendSeconds}
-              isVerifying={isVerifying}
-              isResending={isResending}
-              onOtpDigitsChange={setOtpDigits}
-              onVerify={handleVerify}
-              onResend={handleResend}
-              onEditPhone={handleEditPhone}
-            />
-          ) : null}
+            <div className="border-t border-outline-variant pt-gutter-lg">
+              {step === 'phone' ? (
+                <PhoneStep
+                  phone={phone}
+                  phoneInputRef={phoneInputRef}
+                  phoneError={phoneError}
+                  errorMessage={errorMessage}
+                  infoMessage={infoMessage}
+                  isSubmitting={isRequesting}
+                  onPhoneChange={setPhone}
+                  onSubmit={handlePhoneSubmit}
+                />
+              ) : null}
 
-          {step === 'success' && authenticatedUser ? (
-            <LoginSuccess user={authenticatedUser} />
-          ) : null}
+              {step === 'otp' ? (
+                <OtpStep
+                  phoneDisplay={formatIranianMobile(normalizedPhone)}
+                  otpDigits={otpDigits}
+                  otpInputKey={otpInputKey}
+                  otpError={otpError}
+                  errorMessage={errorMessage}
+                  infoMessage={infoMessage}
+                  resendSeconds={resendSeconds}
+                  isVerifying={isVerifying}
+                  isResending={isResending}
+                  onOtpDigitsChange={setOtpDigits}
+                  onVerify={handleVerify}
+                  onResend={handleResend}
+                  onEditPhone={handleEditPhone}
+                />
+              ) : null}
+
+              {step === 'success' && authenticatedUser ? (
+                <LoginSuccess user={authenticatedUser} />
+              ) : null}
+            </div>
+          </div>
         </div>
       </div>
     </section>

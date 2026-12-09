@@ -24,14 +24,12 @@ export function AccountProfileSummary({
     .trim()
 
   return (
-    <section className="flex flex-col gap-gutter-md rounded-sm border border-outline-variant bg-surface-white p-gutter-lg lg:p-gutter-xl">
-      <h2 className="font-title text-title-lg text-on-surface">
-        اطلاعات حساب
-      </h2>
+    <section className="flex flex-col gap-gutter-md border border-outline-variant bg-surface-container-low p-gutter-lg lg:p-gutter-xl">
+      <h2 className="eyebrow">ACCOUNT DETAILS</h2>
 
       <div className="flex flex-col gap-gutter-md sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-gutter-md">
-          <span className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-surface-container text-on-surface">
+          <span className="inline-flex size-14 shrink-0 items-center justify-center border border-outline-variant bg-surface-white text-on-surface">
             <Icon icon={User} size="lg" />
           </span>
 

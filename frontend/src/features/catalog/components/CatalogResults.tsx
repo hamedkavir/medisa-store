@@ -1,4 +1,4 @@
-import { AlertCircle, SearchX } from 'lucide-react'
+﻿import { AlertCircle, SearchX } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/shared/ui/Button'
 import { Icon } from '@/shared/ui/Icon'
@@ -13,7 +13,7 @@ export interface CatalogResultsProps {
 }
 
 const secondaryLinkClasses =
-  'inline-flex h-11 items-center justify-center rounded-sm border border-primary bg-surface-white px-gutter-lg font-label text-label-lg text-on-surface transition-colors duration-state-change hover:bg-surface-container'
+  'inline-flex h-12 items-center justify-center border border-primary bg-transparent px-gutter-lg font-label text-label-lg text-on-surface transition-colors duration-200 hover:bg-primary hover:text-on-primary'
 
 function ProductGridSkeleton() {
   return (
@@ -21,7 +21,7 @@ function ProductGridSkeleton() {
       <span className="sr-only">در حال بارگذاری محصولات…</span>
       <div
         aria-hidden="true"
-        className="grid grid-cols-2 gap-gutter-sm sm:gap-gutter-md xl:grid-cols-3"
+        className="grid grid-cols-2 gap-x-gutter-sm gap-y-gutter-md sm:gap-x-gutter-md md:grid-cols-3 lg:grid-cols-4 lg:gap-y-gutter-lg"
       >
         {Array.from({ length: 6 }, (_, index) => (
           <ProductCardSkeleton key={index} />
@@ -76,14 +76,12 @@ export function CatalogResults({
 
         <div className="flex flex-col gap-gutter-xs">
           <h2 className="font-headline text-headline-md text-on-surface">
-            {hasActiveFilters
-              ? 'محصولی با این فیلترها پیدا نشد'
-              : 'محصولی برای نمایش وجود ندارد'}
+            {hasActiveFilters ? 'محصولی با این فیلترها پیدا نشد' : 'محصولی برای نمایش وجود ندارد'}
           </h2>
           <p className="mx-auto max-w-prose font-body text-body-md text-on-surface-muted">
             {hasActiveFilters
               ? 'فیلترها را تغییر دهید یا پاک کنید تا نتیجه‌های بیشتری ببینید.'
-              : 'کالکشن‌های مدیسا به‌زودی در این بخش نمایش داده می‌شوند.'}
+              : 'در حال حاضر محصولی در این فهرست وجود ندارد.'}
           </p>
         </div>
 
@@ -99,7 +97,7 @@ export function CatalogResults({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-gutter-sm sm:gap-gutter-md xl:grid-cols-3">
+    <div className="grid grid-cols-2 gap-x-gutter-sm gap-y-gutter-md sm:gap-x-gutter-md md:grid-cols-3 lg:grid-cols-4 lg:gap-y-gutter-lg">
       {state.products.map((product) => (
         <ProductCard key={product.id} product={product} />
       ))}

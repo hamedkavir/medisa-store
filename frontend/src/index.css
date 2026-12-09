@@ -11,6 +11,7 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    scroll-behavior: smooth;
   }
 
   body {
@@ -24,6 +25,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    font-kerning: normal;
   }
 
   h1,
@@ -47,13 +49,22 @@
     outline-offset: 2px;
   }
 
+  [lang="fa"] .eyebrow {
+    letter-spacing: 0;
+  }
+
+  :disabled {
+    cursor: not-allowed;
+  }
+
   ::selection {
     background-color: var(--color-dusty-pink);
     color: var(--color-on-dusty-pink);
   }
 
   dialog::backdrop {
-    background-color: rgb(39 39 39 / 0.45);
+    background-color: rgb(31 30 27 / 0.5);
+    backdrop-filter: blur(5px);
   }
 }
 
@@ -79,6 +90,28 @@
   }
 }
 
+@keyframes medisa-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes medisa-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @layer utilities {
   .no-scrollbar {
     -ms-overflow-style: none;
@@ -97,6 +130,161 @@
   .animate-dialog-in {
     animation: medisa-dialog-in var(--transition-duration-surface-enter)
       var(--ease-surface-enter);
+  }
+
+  .animate-drawer-in {
+    animation: medisa-drawer-in 260ms var(--ease-surface-enter);
+  }
+
+  .animate-fade-up {
+    animation: medisa-fade-up 500ms var(--ease-surface-enter) both;
+  }
+
+  .container-editorial {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 92rem;
+    padding-inline: var(--spacing-page-margin-mobile);
+  }
+
+  @media (min-width: 1024px) {
+    .container-editorial {
+      padding-inline: var(--spacing-page-margin);
+    }
+  }
+
+  .page-shell {
+    padding-block: var(--spacing-section);
+  }
+
+  @media (min-width: 1024px) {
+    .page-shell {
+      padding-block: var(--spacing-section-lg);
+    }
+  }
+
+  .eyebrow {
+    font-family: var(--font-label);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.2em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    color: var(--color-on-surface-muted);
+  }
+
+  .editorial-title {
+    font-family: var(--font-headline);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1;
+    text-wrap: balance;
+  }
+
+  .editorial-serif {
+    font-family: var(--font-editorial);
+    font-weight: 400;
+    letter-spacing: 0.04em;
+  }
+
+  .editorial-rule {
+    border-block-start: 1px solid var(--color-outline-variant);
+  }
+
+  .hairline {
+    border-color: var(--color-outline-variant);
+  }
+
+  .page-header {
+    border-block-end: 1px solid var(--color-outline-variant);
+    padding-block-end: var(--spacing-gutter-lg);
+  }
+
+  .breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-gutter-xs);
+    font-family: var(--font-label);
+    font-size: var(--text-label-md);
+    color: var(--color-on-surface-muted);
+  }
+
+  .breadcrumb a {
+    transition: color var(--transition-duration-state-change);
+  }
+
+  .breadcrumb a:hover {
+    color: var(--color-on-surface);
+  }
+
+  .link-editorial {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-gutter-sm);
+    font-family: var(--font-label);
+    font-size: var(--text-label-lg);
+    padding-block-end: 3px;
+  }
+
+  .link-editorial::after {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 1px;
+    content: "";
+    background: currentColor;
+    transform-origin: left;
+    transition: transform var(--transition-duration-surface-enter)
+      var(--ease-surface-enter);
+  }
+
+  .link-editorial:hover::after {
+    transform: scaleX(0.55);
+  }
+
+  .media-frame {
+    position: relative;
+    overflow: hidden;
+    background: var(--color-surface-container);
+  }
+
+  .image-zoom {
+    transition: transform 800ms var(--ease-surface-enter);
+  }
+
+  .group:hover .image-zoom,
+  .group:focus-within .image-zoom {
+    transform: scale(1.045);
+  }
+
+  .surface-panel {
+    border: 1px solid var(--color-outline-variant);
+    background: var(--color-surface-white);
+  }
+
+  .surface-quiet {
+    background: var(--color-surface-container-low);
+  }
+
+  .vertical-label {
+    writing-mode: vertical-rl;
+    text-orientation: mixed;
+    transform: rotate(180deg);
+    letter-spacing: 0.22em;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
+  }
+
+  .no-tap-highlight {
+    -webkit-tap-highlight-color: transparent;
   }
 }
 

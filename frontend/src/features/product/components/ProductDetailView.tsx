@@ -56,11 +56,10 @@ export function ProductDetailView({
 
   return (
     <>
-      <ProductBreadcrumb category={product.category} productTitle={product.title} />
-
-      <div className="mt-gutter-lg grid gap-gutter-xl lg:grid-cols-12 lg:items-start">
-        <div className="order-2 min-w-0 lg:order-1 lg:col-span-5">
-          <div className="lg:sticky lg:top-28">
+      <div className="mx-auto mt-gutter-md grid max-w-[69rem] gap-gutter-lg md:grid-cols-[minmax(18rem,0.9fr)_minmax(0,1.1fr)] md:items-start lg:mt-gutter-sm lg:grid-cols-[minmax(21rem,0.9fr)_minmax(0,1.15fr)] lg:gap-gutter-xl">
+        <div className="order-2 min-w-0 md:order-1">
+          <div>
+            <ProductBreadcrumb category={product.category} productTitle={product.title} />
             <ProductPurchasePanel
               product={displayProduct}
               selectedColor={selectedVariant?.id ?? ''}
@@ -76,25 +75,23 @@ export function ProductDetailView({
           </div>
         </div>
 
-        <div className="order-1 min-w-0 lg:order-2 lg:col-span-7">
+        <div className="order-1 min-w-0 md:order-2 md:pt-gutter-md lg:pt-gutter-lg">
           <ProductGallery images={galleryImages} title={product.title} />
         </div>
       </div>
 
       <ProductSpecifications
+        description={product.description}
         specifications={product.specifications}
         shippingNote={product.shippingNote}
       />
 
       {inStock ? (
-        <>
-          <div className="h-20 lg:hidden" aria-hidden="true" />
-          <MobilePurchaseBar
-            product={displayProduct}
-            canPurchase={canPurchase}
-            onAddToCart={addToCartHandler}
-          />
-        </>
+        <MobilePurchaseBar
+          product={displayProduct}
+          canPurchase={canPurchase}
+          onAddToCart={addToCartHandler}
+        />
       ) : null}
     </>
   )

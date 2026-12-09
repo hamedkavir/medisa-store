@@ -25,7 +25,7 @@ export function CheckoutOrderSummary({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex flex-col gap-gutter-md rounded-sm border border-outline-variant bg-surface-white p-gutter-lg"
+      className="flex flex-col gap-gutter-md border border-outline-variant bg-surface-container-low p-gutter-lg"
     >
       <h2 id={titleId} className="font-title text-title-lg text-on-surface">
         بازبینی و پرداخت

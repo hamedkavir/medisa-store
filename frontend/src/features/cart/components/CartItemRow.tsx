@@ -38,12 +38,12 @@ export function CartItemRow({
   const variantText = variantParts.join(' • ')
 
   return (
-    <article className="flex flex-col gap-gutter-md rounded-sm border border-outline-variant bg-surface-white p-gutter-md sm:flex-row sm:items-center sm:justify-between lg:p-gutter-lg">
+    <article className="flex flex-col gap-gutter-md border-b border-outline-variant py-gutter-md sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-gutter-md">
         <Link
           to={`/product/${item.product.slug}`}
           aria-label={`مشاهده ${item.product.title}`}
-          className="block w-20 shrink-0 overflow-hidden rounded-sm border border-outline-variant sm:w-24"
+          className="media-frame block w-20 shrink-0 overflow-hidden sm:w-24"
         >
           <div className="aspect-[3/4]">
             <ResilientImage

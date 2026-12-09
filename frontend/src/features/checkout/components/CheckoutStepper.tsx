@@ -7,10 +7,7 @@ const steps = [
   { id: 'address', label: 'آدرس تحویل' },
   { id: 'review', label: 'بازبینی سفارش' },
   { id: 'payment', label: 'پرداخت' },
-] as const satisfies ReadonlyArray<{
-  id: CheckoutStepId
-  label: string
-}>
+] as const satisfies ReadonlyArray<{ id: CheckoutStepId; label: string }>
 
 export interface CheckoutStepperProps {
   currentStepId?: CheckoutStepId
@@ -22,11 +19,8 @@ export function CheckoutStepper({ currentStepId }: CheckoutStepperProps) {
     : -1
 
   return (
-    <nav
-      aria-label="مراحل خرید"
-      className="rounded-sm border border-outline-variant bg-surface-white p-gutter-sm lg:p-gutter-md"
-    >
-      <ol className="grid grid-cols-4 gap-gutter-xs lg:gap-gutter-sm">
+    <nav aria-label="مراحل خرید" className="border-y border-outline-variant py-gutter-sm">
+      <ol className="no-scrollbar flex items-center gap-gutter-lg overflow-x-auto">
         {steps.map((step, index) => {
           const status =
             currentIndex === -1
@@ -41,29 +35,28 @@ export function CheckoutStepper({ currentStepId }: CheckoutStepperProps) {
             <li
               key={step.id}
               aria-current={status === 'current' ? 'step' : undefined}
-              className="flex flex-col items-center gap-gutter-xs text-center lg:flex-row lg:gap-gutter-xs lg:text-start"
+              className="flex shrink-0 items-baseline gap-gutter-sm"
             >
               <span
                 className={cn(
-                  'inline-flex size-6 shrink-0 items-center justify-center rounded-full font-label text-label-sm tabular-nums',
-                  status === 'complete'
-                    ? 'bg-soft-sage text-on-soft-sage'
-                    : status === 'current'
-                      ? 'bg-primary text-on-primary'
-                      : 'border border-outline-variant bg-surface-container text-on-surface-muted',
-                )}
-              >
-                {toPersianDigits(index + 1)}
-              </span>
-
-              <span
-                className={cn(
-                  'font-label text-label-sm lg:text-label-lg',
+                  'font-brand text-[11px] tracking-[0.16em]',
                   status === 'current'
-                    ? 'font-semibold text-primary'
+                    ? 'text-dusty-pink-deep'
                     : status === 'complete'
                       ? 'text-soft-sage-deep'
                       : 'text-on-surface-muted',
+                )}
+              >
+                {toPersianDigits(index + 1).padStart(2, '۰')}
+              </span>
+              <span
+                className={cn(
+                  'border-b pb-1 font-label text-label-md transition-colors',
+                  status === 'current'
+                    ? 'border-primary text-on-surface'
+                    : status === 'complete'
+                      ? 'border-transparent text-soft-sage-deep'
+                      : 'border-transparent text-on-surface-muted',
                 )}
               >
                 {step.label}

@@ -6,7 +6,25 @@ export type RawVariant = { id: string; sku: string; name: string; price_toman: n
 export type ProductDetailData = Omit<CatalogProduct, 'colors' | 'sizes'> & { description: string; variants: RawVariant[]; gallery: { id: string; src: string; alt: string }[]; specifications: { label: string; value: string }[]; category?: { label: string; group?: string } }
 
 export function mapProduct(raw: RawProduct): ProductDetailData {
-  return { id: raw.id, slug: raw.slug, title: raw.title, price: raw.price_toman, isAvailable: raw.is_available, image: raw.primary_image?.url ?? null, description: raw.description, variants: raw.variants, gallery: raw.gallery.map((image) => ({ id: image.id, src: image.url, alt: image.alt_text || raw.title })), specifications: raw.specifications, category: raw.categories[0] ? { label: raw.categories[0].name, group: raw.categories[0].slug } : undefined }
+  const availableQuantity = raw.variants.reduce(
+    (total, variant) => total + Math.max(0, variant.available_quantity),
+    0,
+  )
+
+  return {
+    id: raw.id,
+    slug: raw.slug,
+    title: raw.title,
+    price: raw.price_toman,
+    isAvailable: raw.is_available || availableQuantity > 0,
+    availableQuantity,
+    image: raw.primary_image?.url ?? null,
+    description: raw.description,
+    variants: raw.variants,
+    gallery: raw.gallery.map((image) => ({ id: image.id, src: image.url, alt: image.alt_text || raw.title })),
+    specifications: raw.specifications,
+    category: raw.categories[0] ? { label: raw.categories[0].name, group: raw.categories[0].slug } : undefined,
+  }
 }
 
 export async function listProducts(params: URLSearchParams = new URLSearchParams()) {

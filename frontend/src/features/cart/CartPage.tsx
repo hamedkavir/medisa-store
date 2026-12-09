@@ -90,7 +90,6 @@ function CartStateContent({
         </aside>
       </div>
 
-      <div className="h-20 lg:hidden" aria-hidden="true" />
       <MobileCheckoutBar items={state.items} onCheckout={onCheckout} />
     </div>
   )
@@ -112,10 +111,10 @@ export function CartPage() {
   const countLabel = getCartCountLabel(cartState)
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-page-margin-mobile py-section lg:px-page-margin">
+    <section className="container-editorial page-shell">
       <nav
         aria-label="مسیر صفحه"
-        className="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-on-surface-muted"
+        className="breadcrumb"
       >
         <Link
           to="/"
@@ -127,9 +126,10 @@ export function CartPage() {
         <span className="text-on-surface">سبد خرید</span>
       </nav>
 
-      <header className="mt-gutter-md flex flex-col gap-gutter-sm border-b border-outline-variant pb-gutter-md sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-gutter-xs">
-          <h1 className="font-headline text-headline-lg-mobile text-on-surface lg:text-headline-lg">
+      <header className="page-header mt-gutter-md flex flex-col gap-gutter-md sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-gutter-sm">
+          <span className="eyebrow">BAG / MEDISA</span>
+          <h1 className="editorial-title text-display-lg-mobile text-on-surface lg:text-display-lg">
             سبد خرید شما
           </h1>
           <p className="max-w-prose font-body text-body-md text-on-surface-muted">

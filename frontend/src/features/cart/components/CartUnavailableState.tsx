@@ -20,8 +20,7 @@ export function CartUnavailableState() {
           سبد خرید در دسترس نیست
         </h2>
         <p className="mx-auto max-w-prose font-body text-body-md text-on-surface-muted">
-          برای مشاهده سبد خرید باید فروشگاه به حساب کاربری متصل باشد. این
-          قابلیت هنوز فعال نشده است.
+          در این وضعیت امکان دریافت سبد خرید وجود ندارد. وارد حساب شوید یا محصولات را مرور کنید.
         </p>
       </div>
 

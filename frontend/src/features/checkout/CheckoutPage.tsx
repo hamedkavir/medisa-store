@@ -104,11 +104,11 @@ export function CheckoutPage() {
 
   const data = state.status === 'success' ? { ...state.data, selectedAddressId: selectedAddress, selectedPaymentMethodId: paymentMethod } : null
   return (
-    <section className="mx-auto w-full max-w-7xl px-page-margin-mobile py-section lg:px-page-margin">
-      <nav aria-label="مسیر صفحه" className="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-on-surface-muted"><Link to="/">خانه</Link><span>/</span><Link to="/cart">سبد خرید</Link><span>/</span><span className="text-on-surface">تکمیل خرید</span></nav>
-      <header className="mt-gutter-md flex flex-col gap-gutter-sm"><h1 className="font-headline text-headline-lg-mobile text-on-surface lg:text-headline-lg">تکمیل خرید</h1><p className="font-body text-body-md text-on-surface-muted">قیمت، موجودی و رزرو نهایی فقط در سرور بررسی می‌شود.</p></header>
+    <section className="container-editorial page-shell">
+      <nav aria-label="مسیر صفحه" className="breadcrumb"><Link to="/">خانه</Link><span>/</span><Link to="/cart">سبد خرید</Link><span>/</span><span className="text-on-surface">تکمیل خرید</span></nav>
+      <header className="page-header mt-gutter-md flex flex-col gap-gutter-sm"><span className="eyebrow">CHECKOUT / MEDISA</span><h1 className="editorial-title text-display-lg-mobile text-on-surface lg:text-display-lg">تکمیل خرید</h1><p className="font-body text-body-lg text-on-surface-muted">قیمت، موجودی و رزرو نهایی فقط در سرور بررسی می‌شود.</p></header>
       {isLoading || (isAuthenticated && state.status === 'loading') ? <CheckoutSkeleton /> : null}
-      {!isLoading && !isAuthenticated ? <CheckoutUnavailableState /> : null}
+      {!isLoading && !isAuthenticated ? <CheckoutUnavailableState reason="sign-in" /> : null}
       {isAuthenticated && state.status === 'error' ? <CheckoutErrorState /> : null}
       {isAuthenticated && state.status === 'unavailable' ? <CheckoutUnavailableState /> : null}
       {data ? <>{pendingAttempt ? <p role="status" className="mb-gutter-md border border-outline-variant bg-surface-container p-gutter-md">نتیجه درخواست قبلی نامشخص است. تلاش دوباره با همان نشانی، روش پرداخت و کلید امن انجام می‌شود.</p> : null}<CheckoutView data={data} isPlacingOrder={isSubmitting} onAddressSelect={(address) => setSelectedAddress(address.id)} onPaymentMethodChange={(method) => setPaymentMethod(method.id)} onPlaceOrder={selectedAddress ? () => void placeOrder() : undefined} />{submitError ? <p role="alert" className="mt-gutter-md rounded-sm bg-error-container p-gutter-md text-error">{submitError}</p> : null}{data.savedAddresses?.length === 0 ? <p className="mt-gutter-md">برای ادامه ابتدا <Link className="text-dusty-pink-deep underline" to="/account/addresses">آدرس تحویل</Link> ثبت کنید.</p> : null}{isSubmitting ? <p role="status" className="mt-gutter-sm">در حال ثبت سفارش…</p> : null}</> : null}

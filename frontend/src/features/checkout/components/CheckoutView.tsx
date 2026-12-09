@@ -38,7 +38,7 @@ export function CheckoutView({
 
       <div className="grid gap-gutter-xl lg:grid-cols-12 lg:items-start">
         <div className="flex flex-col gap-gutter-xl lg:col-span-8">
-          <section className="flex flex-col gap-gutter-md rounded-sm border border-outline-variant bg-surface-white p-gutter-lg">
+          <section className="flex flex-col gap-gutter-md border border-outline-variant bg-surface-white p-gutter-lg">
             <h2 className="font-title text-title-lg text-on-surface">
               آدرس تحویل
             </h2>
@@ -95,7 +95,7 @@ export function CheckoutView({
           </section>
 
           {data.shippingMethods?.length ? (
-            <section className="rounded-sm border border-outline-variant bg-surface-white p-gutter-lg">
+            <section className="border border-outline-variant bg-surface-white p-gutter-lg">
               <CheckoutShippingMethods
                 methods={data.shippingMethods}
                 selectedId={data.selectedShippingMethodId}
@@ -106,7 +106,7 @@ export function CheckoutView({
           ) : null}
 
           {data.paymentMethods?.length ? (
-            <section className="rounded-sm border border-outline-variant bg-surface-white p-gutter-lg">
+            <section className="border border-outline-variant bg-surface-white p-gutter-lg">
               <CheckoutPaymentMethods
                 methods={data.paymentMethods}
                 selectedId={data.selectedPaymentMethodId}

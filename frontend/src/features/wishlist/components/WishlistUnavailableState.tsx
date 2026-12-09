@@ -20,8 +20,7 @@ export function WishlistUnavailableState() {
           لیست علاقه‌مندی‌ها در دسترس نیست
         </h2>
         <p className="mx-auto max-w-prose font-body text-body-md text-on-surface-muted">
-          برای مشاهده و مدیریت علاقه‌مندی‌ها باید حساب کاربری متصل باشد. این
-          قابلیت هنوز فعال نشده است.
+          در این وضعیت امکان دریافت فهرست علاقه‌مندی‌ها وجود ندارد. وارد حساب شوید یا دوباره بعداً تلاش کنید.
         </p>
       </div>
 

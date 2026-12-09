@@ -1,4 +1,4 @@
-import { CheckCircle2, CreditCard, LogIn, ShoppingBag } from 'lucide-react'
+import { LogIn, ShoppingBag } from 'lucide-react'
 import { Link } from 'react-router'
 import { Icon } from '@/shared/ui/Icon'
 
@@ -11,59 +11,46 @@ const secondaryLinkClasses =
 const textLinkClasses =
   'font-label text-label-md text-on-surface-muted underline-offset-4 transition-colors duration-state-change hover:text-on-surface hover:underline'
 
-export function CheckoutUnavailableState() {
+export interface CheckoutUnavailableStateProps {
+  reason?: 'sign-in' | 'empty-cart'
+}
+
+export function CheckoutUnavailableState({ reason = 'empty-cart' }: CheckoutUnavailableStateProps) {
+  const requiresSignIn = reason === 'sign-in'
   return (
-    <div className="mt-gutter-lg flex flex-col items-center justify-center gap-gutter-md border border-outline-variant bg-surface-white px-gutter-lg py-section text-center">
+    <div className="mt-gutter-lg flex flex-col items-center justify-center gap-gutter-md rounded-sm border border-outline-variant bg-surface-white px-gutter-lg py-gutter-xl text-center">
       <span className="inline-flex size-12 items-center justify-center rounded-full bg-dusty-pink-tint text-dusty-pink-deep">
-        <Icon icon={CreditCard} size="lg" />
+        <Icon icon={requiresSignIn ? LogIn : ShoppingBag} size="lg" />
       </span>
 
       <div className="flex flex-col gap-gutter-xs">
         <h2 className="font-headline text-headline-md text-on-surface">
-          تکمیل خرید هنوز در دسترس نیست
+          {requiresSignIn ? 'برای تکمیل خرید وارد شوید' : 'سبد خرید شما خالی است'}
         </h2>
         <p className="mx-auto max-w-prose font-body text-body-md text-on-surface-muted">
-          برای فعال شدن این مرحله، سبد خرید باید دارای کالا باشد و حساب کاربری
-          به فروشگاه متصل شود.
+          {requiresSignIn
+            ? 'برای انتخاب نشانی تحویل و ثبت سفارش، ابتدا وارد حساب کاربری مدیسا شوید.'
+            : 'برای ادامه، محصولات موردنظر را از کاتالوگ به سبد خرید اضافه کنید.'}
         </p>
       </div>
 
       <ul className="flex w-full max-w-md flex-col gap-gutter-sm text-start">
         <li className="flex items-center gap-gutter-sm border border-outline-variant bg-surface-container p-gutter-sm font-body text-body-sm text-on-surface">
           <Icon icon={ShoppingBag} size="sm" className="text-on-surface-muted" />
-          سبد خرید دارای کالا
-          <Link to="/cart" className="ms-auto font-label text-label-md text-dusty-pink-deep hover:underline">
-            رفتن به سبد
+          {requiresSignIn ? 'سبد خرید شما' : 'مرور محصولات'}
+          <Link to={requiresSignIn ? '/cart' : '/catalog'} className="ms-auto font-label text-label-md text-dusty-pink-deep hover:underline">
+            {requiresSignIn ? 'مشاهده سبد' : 'رفتن به کاتالوگ'}
           </Link>
         </li>
-        <li className="flex items-center gap-gutter-sm border border-outline-variant bg-surface-container p-gutter-sm font-body text-body-sm text-on-surface">
-          <Icon icon={LogIn} size="sm" className="text-on-surface-muted" />
-          ورود به حساب کاربری
-          <Link to="/login" className="ms-auto font-label text-label-md text-dusty-pink-deep hover:underline">
-            ورود
-          </Link>
-        </li>
-        <li className="flex items-center gap-gutter-sm border border-outline-variant bg-surface-container p-gutter-sm font-body text-body-sm text-on-surface">
-          <Icon icon={CheckCircle2} size="sm" className="text-on-surface-muted" />
-          اتصال سرویس پرداخت
-          <span className="ms-auto font-label text-label-md text-on-surface-muted">
-            هنوز فعال نشده
-          </span>
-        </li>
+        {requiresSignIn ? <li className="flex items-center gap-gutter-sm border border-outline-variant bg-surface-container p-gutter-sm font-body text-body-sm text-on-surface"><Icon icon={LogIn} size="sm" className="text-on-surface-muted" />ورود به حساب کاربری<Link to="/login" className="ms-auto font-label text-label-md text-dusty-pink-deep hover:underline">ورود</Link></li> : null}
       </ul>
 
       <div className="flex flex-wrap items-center justify-center gap-gutter-sm">
-        <Link to="/cart" className={primaryLinkClasses}>
-          بازگشت به سبد خرید
-        </Link>
-        <Link to="/login" className={secondaryLinkClasses}>
-          ورود به حساب
-        </Link>
+        {requiresSignIn ? <Link to="/login" className={primaryLinkClasses}>ورود به حساب</Link> : <Link to="/catalog" className={primaryLinkClasses}>مرور کاتالوگ</Link>}
+        <Link to="/cart" className={secondaryLinkClasses}>{requiresSignIn ? 'بازگشت به سبد خرید' : 'مشاهده سبد خرید'}</Link>
       </div>
 
-      <Link to="/catalog" className={textLinkClasses}>
-        مرور کاتالوگ
-      </Link>
+      {requiresSignIn ? <Link to="/catalog" className={textLinkClasses}>مرور کاتالوگ</Link> : null}
     </div>
   )
 }

@@ -10,6 +10,7 @@ export interface CatalogProduct {
   price: number
   compareAtPrice?: number
   image?: string | null
+  gallery?: Array<{ id?: string; src: string | null; alt: string }>
   badge?: string
   colors?: CatalogProductColor[]
   sizes?: string[]

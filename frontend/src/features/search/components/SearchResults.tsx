@@ -24,7 +24,7 @@ function SearchResultsSkeleton() {
       <span className="sr-only">در حال جستجو…</span>
       <div
         aria-hidden="true"
-        className="grid grid-cols-2 gap-gutter-sm sm:grid-cols-3 lg:grid-cols-4 lg:gap-gutter-lg"
+        className="grid grid-cols-2 gap-x-gutter-sm gap-y-gutter-md sm:grid-cols-3 sm:gap-x-gutter-md lg:grid-cols-4 lg:gap-y-gutter-lg"
       >
         {Array.from({ length: 8 }, (_, index) => (
           <ProductCardSkeleton key={index} />
@@ -123,7 +123,7 @@ export function SearchResults({
   }
 
   return (
-    <div className="grid grid-cols-2 gap-gutter-sm sm:grid-cols-3 lg:grid-cols-4 lg:gap-gutter-lg">
+    <div className="grid grid-cols-2 gap-x-gutter-sm gap-y-gutter-md sm:grid-cols-3 sm:gap-x-gutter-md lg:grid-cols-4 lg:gap-y-gutter-lg">
       {state.products.map((product) => (
         <ProductCard key={product.id} product={product} />
       ))}
