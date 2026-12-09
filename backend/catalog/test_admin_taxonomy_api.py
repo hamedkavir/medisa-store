@@ -57,7 +57,7 @@ class AdminCategoryBrandAPITests(TestCase):
         self.assertEqual(response.data["count"], 3)
 
         response = self.client.get(
-            "/api/v1/admin/catalog/categories/?search=man"
+            "/api/v1/admin/catalog/categories/?search=مان"
         )
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["id"], str(self.child.pk))
