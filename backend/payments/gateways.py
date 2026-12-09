@@ -9,6 +9,18 @@ class GatewayUnavailable(Exception):
     pass
 
 
+class GatewayInitiationInProgress(Exception):
+    pass
+
+
+class GatewayInitiationUnknown(Exception):
+    pass
+
+
+class DefiniteGatewayInitiationFailure(Exception):
+    """Adapter proves the request was rejected before provider submission."""
+
+
 @dataclass(frozen=True)
 class VerifiedCallback:
     payment_id: str

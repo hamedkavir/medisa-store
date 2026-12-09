@@ -10,20 +10,24 @@ export interface CatalogProduct {
   price: number
   compareAtPrice?: number
   image?: string | null
+  gallery?: Array<{ id?: string; src: string | null; alt: string }>
   badge?: string
   colors?: CatalogProductColor[]
   sizes?: string[]
   isAvailable?: boolean
+  variantId?: string
+  availableQuantity?: number
+  unitPriceToman?: number
+  lineTotalToman?: number
 }
 
 export interface CatalogFilterState {
   minPrice: string
   maxPrice: string
-  sizes: string[]
-  colors: string[]
+  attributes: Record<string, string[]>
 }
 
 export type CatalogLoadState =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'success'; products: CatalogProduct[] }
+  | { status: 'success'; products: CatalogProduct[]; total?: number; nextPage?: number | null; previousPage?: number | null }

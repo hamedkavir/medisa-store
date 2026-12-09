@@ -8,7 +8,7 @@ export function calculateCartTotals(items: CartItem[]): CartTotals {
   for (const item of items) {
     const quantity = Math.max(0, item.quantity)
     itemCount += quantity
-    subtotal += item.product.price * quantity
+    subtotal += item.lineTotalToman ?? item.product.price * quantity
 
     if (
       typeof item.product.compareAtPrice === 'number' &&

@@ -1,4 +1,5 @@
 import { cn } from '@/shared/lib/cn'
+import { Link } from 'react-router'
 import type { CheckoutActions, CheckoutAddress, CheckoutData } from '../types'
 import { CheckoutAddressForm } from './CheckoutAddressForm'
 import { CheckoutOrderSummary } from './CheckoutOrderSummary'
@@ -8,6 +9,7 @@ import { CheckoutStepper } from './CheckoutStepper'
 
 export interface CheckoutViewProps extends CheckoutActions {
   data: CheckoutData
+  isPlacingOrder?: boolean
 }
 
 function formatAddress(address: CheckoutAddress): string {
@@ -23,6 +25,7 @@ export function CheckoutView({
   onShippingMethodChange,
   onPaymentMethodChange,
   onPlaceOrder,
+  isPlacingOrder = false,
 }: CheckoutViewProps) {
   const savedAddresses = data.savedAddresses ?? []
   const selectedShippingMethod = data.shippingMethods?.find(
@@ -35,7 +38,7 @@ export function CheckoutView({
 
       <div className="grid gap-gutter-xl lg:grid-cols-12 lg:items-start">
         <div className="flex flex-col gap-gutter-xl lg:col-span-8">
-          <section className="flex flex-col gap-gutter-md rounded-sm border border-outline-variant bg-surface-white p-gutter-lg">
+          <section className="flex flex-col gap-gutter-md border border-outline-variant bg-surface-white p-gutter-lg">
             <h2 className="font-title text-title-lg text-on-surface">
               آدرس تحویل
             </h2>
@@ -87,15 +90,12 @@ export function CheckoutView({
                   ? 'یا ثبت آدرس جدید'
                   : 'ثبت آدرس جدید'}
               </h3>
-              <CheckoutAddressForm
-                onSubmit={onAddressSubmit}
-                disabled={!onAddressSubmit}
-              />
+              {onAddressSubmit ? <CheckoutAddressForm onSubmit={onAddressSubmit} /> : <p className="font-body text-body-sm text-on-surface-muted">برای افزودن یا ویرایش نشانی از <Link className="text-dusty-pink-deep underline" to="/account/addresses">مدیریت نشانی‌ها</Link> استفاده کنید.</p>}
             </div>
           </section>
 
           {data.shippingMethods?.length ? (
-            <section className="rounded-sm border border-outline-variant bg-surface-white p-gutter-lg">
+            <section className="border border-outline-variant bg-surface-white p-gutter-lg">
               <CheckoutShippingMethods
                 methods={data.shippingMethods}
                 selectedId={data.selectedShippingMethodId}
@@ -106,7 +106,7 @@ export function CheckoutView({
           ) : null}
 
           {data.paymentMethods?.length ? (
-            <section className="rounded-sm border border-outline-variant bg-surface-white p-gutter-lg">
+            <section className="border border-outline-variant bg-surface-white p-gutter-lg">
               <CheckoutPaymentMethods
                 methods={data.paymentMethods}
                 selectedId={data.selectedPaymentMethodId}
@@ -122,6 +122,7 @@ export function CheckoutView({
             <CheckoutOrderSummary
               items={data.items}
               shippingPrice={selectedShippingMethod?.price}
+            isPlacingOrder={isPlacingOrder}
               onPlaceOrder={onPlaceOrder}
             />
           </div>

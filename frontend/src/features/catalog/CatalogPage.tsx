@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { ChevronDown, SlidersHorizontal } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
@@ -15,26 +15,19 @@ import { ActiveFilters } from './components/ActiveFilters'
 import type { ActiveFilterChip } from './components/ActiveFilters'
 import { CatalogResults } from './components/CatalogResults'
 import { FilterPanel } from './components/FilterPanel'
-import {
-  catalogCategories,
-  colorOptions,
-  normalizeSort,
-  sizeOptions,
-  sortOptions,
-} from './catalog-config'
+import { normalizeSort, sortOptions } from './catalog-config'
 import type { CatalogFilterState, CatalogLoadState } from './types'
+import type { FilterAttribute } from './components/FilterPanel'
+import { listProductsPage } from '@/shared/lib/storefront-api'
+import { api } from '@/shared/lib/api'
 
-const catalogState: CatalogLoadState = {
-  status: 'success',
-  products: [],
-}
+type ApiCategory = { id: string; slug: string; name: string; filter_attributes: FilterAttribute[] }
 
 function createEmptyFilters(): CatalogFilterState {
   return {
     minPrice: '',
     maxPrice: '',
-    sizes: [],
-    colors: [],
+    attributes: {},
   }
 }
 
@@ -42,35 +35,52 @@ export function CatalogPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [filters, setFilters] = useState<CatalogFilterState>(createEmptyFilters)
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false)
+  const [catalogResult, setCatalogResult] = useState<{ key: string; state: CatalogLoadState }>({ key: '', state: { status: 'loading' } })
+  const [categories, setCategories] = useState<ApiCategory[]>([])
 
   const groupParam = searchParams.get('group')
-  const activeCategory =
-    catalogCategories.find((category) => category.group === groupParam) ??
-    catalogCategories[0]
+  const activeCategory = categories.find((category) => category.slug === groupParam)
   const sort = normalizeSort(searchParams.get('sort'))
-
   const minPrice = filters.minPrice ? parseNumericInput(filters.minPrice) : null
   const maxPrice = filters.maxPrice ? parseNumericInput(filters.maxPrice) : null
+  const querySort = sort === 'price-asc' ? 'price_asc' : sort === 'price-desc' ? 'price_desc' : sort === 'name-asc' ? 'name' : sort
+  const queryParams = new URLSearchParams()
+  if (groupParam) queryParams.set('category', groupParam)
+  if (minPrice !== null) queryParams.set('min_price', String(minPrice))
+  if (maxPrice !== null) queryParams.set('max_price', String(maxPrice))
+  Object.entries(filters.attributes).forEach(([slug, values]) => values.forEach((value) => queryParams.append(`attribute.${slug}`, value)))
+  queryParams.set('sort', querySort)
+  if (searchParams.get('page')) queryParams.set('page', searchParams.get('page') as string)
+  const requestKey = queryParams.toString()
+  const filterAttributes = activeCategory?.filter_attributes ?? categories.flatMap((category) => category.filter_attributes).filter((attribute, index, all) => all.findIndex((candidate) => candidate.slug === attribute.slug) === index)
+
+  useEffect(() => { void api<ApiCategory[]>('/catalog/categories/', { guest: false }).then(setCategories).catch(() => setCategories([])) }, [])
+  useEffect(() => {
+    let active = true
+    listProductsPage(new URLSearchParams(requestKey)).then((page) => { if (active) setCatalogResult({ key: requestKey, state: { status: 'success', ...page } }) }).catch(() => { if (active) setCatalogResult({ key: requestKey, state: { status: 'error' } }) })
+    return () => { active = false }
+  }, [requestKey])
+
+  const catalogState: CatalogLoadState = catalogResult.key === requestKey ? catalogResult.state : { status: 'loading' }
+
   const hasPriceFilter = minPrice !== null || maxPrice !== null
   const hasActiveFilters =
-    Boolean(activeCategory.group) ||
+    Boolean(activeCategory) ||
     hasPriceFilter ||
-    filters.sizes.length > 0 ||
-    filters.colors.length > 0
+    Object.values(filters.attributes).some((values) => values.length > 0)
   const activeFilterCount =
-    (activeCategory.group ? 1 : 0) +
+    (activeCategory ? 1 : 0) +
     (hasPriceFilter ? 1 : 0) +
-    filters.sizes.length +
-    filters.colors.length
+    Object.values(filters.attributes).reduce((count, values) => count + values.length, 0)
   const resultCount =
-    catalogState.status === 'success' ? catalogState.products.length : null
+    catalogState.status === 'success' ? catalogState.total ?? catalogState.products.length : null
 
-  const pageTitle = activeCategory.group
-    ? activeCategory.label
-    : 'کاتالوگ پوشاک زنانه'
-  const pageDescription = activeCategory.group
-    ? `مرور ${activeCategory.label} در کالکشن مدیسا؛ با فیلترهای قیمت، سایز و رنگ انتخاب دقیق‌تری داشته باشید.`
-    : 'مجموعه پوشاک زنانه مدیسا را مرور کنید و با فیلترهای قیمت، سایز و رنگ انتخاب دقیق‌تری داشته باشید.'
+  const pageTitle = activeCategory
+    ? activeCategory.name
+    : 'همه محصولات مدیسا'
+  const pageDescription = activeCategory
+    ? `مرور ${activeCategory.name} در کالکشن مدیسا و انتخاب دقیق‌تر با فیلترهای قیمت و ویژگی‌های محصول.`
+    : 'محصولات موجود مدیسا را با مرتب‌سازی و فیلترهای قابل پشتیبانی مرور کنید.'
 
   const priceLabel =
     minPrice !== null && maxPrice !== null
@@ -83,10 +93,10 @@ export function CatalogPage() {
 
   const activeFilterChips: ActiveFilterChip[] = []
 
-  if (activeCategory.group) {
+  if (activeCategory) {
     activeFilterChips.push({
       id: 'category',
-      label: activeCategory.label,
+      label: activeCategory.name,
       onRemove: clearCategory,
     })
   }
@@ -99,32 +109,16 @@ export function CatalogPage() {
     })
   }
 
-  for (const sizeId of filters.sizes) {
-    const size = sizeOptions.find((option) => option.id === sizeId)
-    if (size) {
-      activeFilterChips.push({
-        id: `size-${sizeId}`,
-        label: `سایز ${size.label}`,
-        onRemove: () => toggleSize(sizeId),
-      })
-    }
-  }
-
-  for (const colorId of filters.colors) {
-    const color = colorOptions.find((option) => option.id === colorId)
-    if (color) {
-      activeFilterChips.push({
-        id: `color-${colorId}`,
-        label: `رنگ ${color.label}`,
-        onRemove: () => toggleColor(colorId),
-      })
-    }
+  for (const [slug, values] of Object.entries(filters.attributes)) for (const value of values) {
+    const attribute = filterAttributes.find((candidate) => candidate.slug === slug)
+    if (attribute) activeFilterChips.push({ id: `${slug}-${value}`, label: `${attribute.name}: ${value}`, onRemove: () => toggleAttribute(slug, value) })
   }
 
   function categoryHref(group?: string) {
     const next = new URLSearchParams(searchParams)
     if (group) next.set('group', group)
     else next.delete('group')
+    next.delete('page')
     const query = next.toString()
     return query ? `/catalog?${query}` : '/catalog'
   }
@@ -132,12 +126,14 @@ export function CatalogPage() {
   function handleSortChange(event: ChangeEvent<HTMLSelectElement>) {
     const next = new URLSearchParams(searchParams)
     next.set('sort', event.target.value)
+    next.delete('page')
     setSearchParams(next)
   }
 
   function clearCategory() {
     const next = new URLSearchParams(searchParams)
     next.delete('group')
+    next.delete('page')
     setSearchParams(next)
   }
 
@@ -147,104 +143,100 @@ export function CatalogPage() {
       minPrice: '',
       maxPrice: '',
     }))
+    resetPage()
   }
 
-  function toggleSize(sizeId: string) {
-    setFilters((current) => ({
-      ...current,
-      sizes: current.sizes.includes(sizeId)
-        ? current.sizes.filter((id) => id !== sizeId)
-        : [...current.sizes, sizeId],
-    }))
+  function resetPage() {
+    const next = new URLSearchParams(searchParams)
+    next.delete('page')
+    setSearchParams(next)
   }
 
-  function toggleColor(colorId: string) {
-    setFilters((current) => ({
-      ...current,
-      colors: current.colors.includes(colorId)
-        ? current.colors.filter((id) => id !== colorId)
-        : [...current.colors, colorId],
-    }))
+  function changeFilters(action: Parameters<typeof setFilters>[0]) {
+    setFilters(action)
+    resetPage()
+  }
+
+  function toggleAttribute(slug: string, value: string) {
+    setFilters((current) => {
+      const selected = current.attributes[slug] ?? []
+      const values = selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]
+      return { ...current, attributes: { ...current.attributes, [slug]: values } }
+    })
+    resetPage()
   }
 
   function clearAllFilters() {
     setFilters(createEmptyFilters())
     const next = new URLSearchParams(searchParams)
     next.delete('group')
+    next.delete('page')
     setSearchParams(next)
   }
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-page-margin-mobile py-section lg:px-page-margin">
-      <nav
-        aria-label="مسیر صفحه"
-        className="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-on-surface-muted"
-      >
-        <Link
-          to="/"
-          className="transition-colors duration-state-change hover:text-on-surface"
-        >
-          خانه
-        </Link>
+    <section className="container-editorial page-shell">
+      <nav aria-label="مسیر صفحه" className="breadcrumb">
+        <Link to="/">خانه</Link>
         <span aria-hidden="true">/</span>
-        <Link
-          to="/catalog"
-          className="transition-colors duration-state-change hover:text-on-surface"
-        >
-          کاتالوگ
-        </Link>
-        {activeCategory.group ? (
+        <Link to="/catalog">کاتالوگ</Link>
+        {activeCategory ? (
           <>
             <span aria-hidden="true">/</span>
-            <span className="text-on-surface">{activeCategory.label}</span>
+            <span className="text-on-surface">{activeCategory.name}</span>
           </>
         ) : null}
       </nav>
 
-      <header className="mt-gutter-md flex flex-col gap-gutter-sm">
-        <h1 className="font-display text-display-lg-mobile text-on-surface text-balance lg:text-display-lg">
-          {pageTitle}
-        </h1>
-        <p className="max-w-prose font-body text-body-lg text-on-surface-muted text-pretty">
-          {pageDescription}
+      <header className="page-header mt-gutter-md flex flex-col gap-gutter-md lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex max-w-3xl flex-col gap-gutter-sm">
+          <span className="eyebrow">MEDISA / COLLECTION</span>
+          <h1 className="editorial-title text-display-lg-mobile text-on-surface lg:text-display-lg">
+            {pageTitle}
+          </h1>
+          <p className="max-w-prose font-body text-body-lg text-on-surface-muted text-pretty">
+            {pageDescription}
+          </p>
+        </div>
+        <p className="shrink-0 font-label text-label-md text-on-surface-muted tabular-nums" aria-live="polite">
+          {resultCount === null ? 'در حال بارگذاری…' : `${formatNumberFa(resultCount)} محصول`}
         </p>
       </header>
 
       <nav
         aria-label="دسته‌بندی محصولات"
-        className="no-scrollbar mt-gutter-lg flex gap-gutter-sm overflow-x-auto pb-gutter-xs lg:flex-wrap lg:overflow-visible"
+        className="no-scrollbar mt-gutter-md flex gap-gutter-lg overflow-x-auto border-b border-outline-variant lg:flex-wrap lg:overflow-visible"
       >
-        {catalogCategories.map((category) => {
-          const isActive = activeCategory.id === category.id
+        {[{ id: 'all', slug: '', name: 'همه محصولات' }, ...categories].map((category) => {
+          const isActive = (activeCategory?.slug ?? '') === category.slug
 
           return (
             <Link
               key={category.id}
-              to={categoryHref(category.group)}
+              to={categoryHref(category.slug || undefined)}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'shrink-0 rounded-sm border px-gutter-md py-gutter-sm font-label text-label-lg transition-colors duration-state-change',
+                '-mb-px shrink-0 border-b-2 pb-gutter-sm font-label text-label-md transition-colors duration-200',
                 isActive
-                  ? 'border-primary bg-primary text-on-primary'
-                  : 'border-outline-variant bg-surface-white text-on-surface hover:border-primary',
+                  ? 'border-primary text-on-surface'
+                  : 'border-transparent text-on-surface-muted hover:border-outline hover:text-on-surface',
               )}
             >
-              {category.label}
+              {category.name}
             </Link>
           )
         })}
       </nav>
 
-      <div className="mt-gutter-xl grid gap-gutter-xl lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start">
+      <div className="mt-gutter-xl grid gap-gutter-xl lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start">
         <aside className="hidden lg:block">
-          <div className="sticky top-24">
-            <h2 className="font-title text-title-lg text-on-surface">
-              فیلترها
-            </h2>
+          <div className="sticky top-28 border-t border-outline-variant pt-gutter-md">
+            <h2 className="eyebrow">فیلترها</h2>
             <div className="mt-gutter-md">
               <FilterPanel
                 filters={filters}
-                onChange={setFilters}
+                attributes={filterAttributes}
+                onChange={changeFilters}
                 onClear={clearAllFilters}
                 hasActiveFilters={hasActiveFilters}
               />
@@ -253,14 +245,9 @@ export function CatalogPage() {
         </aside>
 
         <div className="min-w-0">
-          <div className="flex flex-col gap-gutter-sm border-y border-outline-variant py-gutter-sm sm:flex-row sm:items-center sm:justify-between">
-            <p
-              className="font-label text-label-md text-on-surface-muted"
-              aria-live="polite"
-            >
-              {resultCount === null
-                ? 'در حال بارگذاری…'
-                : `${formatNumberFa(resultCount)} محصول`}
+          <div className="flex flex-col gap-gutter-sm border-b border-outline-variant pb-gutter-sm sm:flex-row sm:items-center sm:justify-between">
+            <p className="font-label text-label-md text-on-surface-muted" aria-live="polite">
+              {resultCount === null ? 'در حال بارگذاری…' : `${formatNumberFa(resultCount)} محصول`}
             </p>
 
             <div className="flex flex-col gap-gutter-sm sm:flex-row sm:items-center">
@@ -291,7 +278,7 @@ export function CatalogPage() {
                   id="catalog-sort"
                   value={sort}
                   onChange={handleSortChange}
-                  className="h-9 w-full cursor-pointer appearance-none rounded-sm border border-outline-variant bg-surface-white pe-9 ps-gutter-md font-label text-label-md text-on-surface transition-colors duration-state-change focus:border-primary focus:outline-none focus-visible:ring-1 focus-visible:ring-primary sm:w-auto"
+                  className="h-10 w-full cursor-pointer appearance-none border-0 border-b border-outline-variant bg-transparent pe-7 ps-0 font-label text-label-md text-on-surface transition-colors duration-200 focus:border-primary focus:outline-none focus-visible:ring-0 sm:w-auto"
                 >
                   {sortOptions.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -302,7 +289,7 @@ export function CatalogPage() {
                 <Icon
                   icon={ChevronDown}
                   size="sm"
-                  className="pointer-events-none absolute end-gutter-sm top-1/2 -translate-y-1/2 text-on-surface-muted"
+                  className="pointer-events-none absolute end-0 top-1/2 -translate-y-1/2 text-on-surface-muted"
                 />
               </div>
             </div>
@@ -324,6 +311,7 @@ export function CatalogPage() {
               onClearFilters={clearAllFilters}
             />
           </div>
+          {catalogState.status === 'success' && (catalogState.nextPage || catalogState.previousPage) ? <nav aria-label="صفحه‌های کاتالوگ" className="mt-gutter-lg flex items-center justify-center gap-gutter-md"><Button variant="secondary" size="sm" disabled={!catalogState.previousPage} onClick={() => { const next = new URLSearchParams(searchParams); if (catalogState.previousPage === 1) next.delete('page'); else if (catalogState.previousPage) next.set('page', String(catalogState.previousPage)); setSearchParams(next) }}>صفحه قبل</Button><span className="font-label text-label-sm">صفحه {formatNumberFa(Number(searchParams.get('page') ?? 1))}</span><Button variant="secondary" size="sm" disabled={!catalogState.nextPage} onClick={() => { const next = new URLSearchParams(searchParams); if (catalogState.nextPage) next.set('page', String(catalogState.nextPage)); setSearchParams(next) }}>صفحه بعد</Button></nav> : null}
         </div>
       </div>
 
@@ -331,8 +319,9 @@ export function CatalogPage() {
         open={isFilterModalOpen}
         onClose={() => setIsFilterModalOpen(false)}
         title="فیلترها"
-        description="بازه قیمت، سایز و رنگ را انتخاب کنید."
+        description="بازه قیمت و ویژگی‌های قابل فیلتر را انتخاب کنید."
         size="md"
+        variant="drawer"
         footer={
           <Button size="sm" onClick={() => setIsFilterModalOpen(false)}>
             مشاهده نتایج
@@ -341,7 +330,8 @@ export function CatalogPage() {
       >
         <FilterPanel
           filters={filters}
-          onChange={setFilters}
+          attributes={filterAttributes}
+          onChange={changeFilters}
           onClear={clearAllFilters}
           hasActiveFilters={hasActiveFilters}
         />

@@ -1,27 +1,31 @@
+import { ArrowUpLeft } from 'lucide-react'
 import { useNavigate } from 'react-router'
-import { Badge } from '@/shared/ui/Badge'
 import { Button } from '@/shared/ui/Button'
 
 export function NotFoundPage() {
   const navigate = useNavigate()
 
   return (
-    <section className="mx-auto flex min-h-[60svh] w-full max-w-3xl flex-col items-center justify-center px-page-margin-mobile py-section text-center lg:px-page-margin">
-      <Badge variant="rose" size="md">
-        ۴۰۴
-      </Badge>
-
-      <h1 className="mt-gutter-md font-display text-display-lg-mobile text-on-surface text-balance lg:text-display-lg">
+    <section className="container-editorial flex min-h-[70svh] flex-col items-center justify-center py-section text-center">
+      <span className="editorial-serif text-[clamp(5rem,18vw,12rem)] leading-none text-on-surface/10">
+        404
+      </span>
+      <span className="eyebrow mt-gutter-md">PAGE NOT FOUND</span>
+      <h1 className="editorial-title mt-gutter-sm text-display-lg-mobile text-on-surface lg:text-display-lg">
         صفحه پیدا نشد
       </h1>
-
       <p className="mt-gutter-sm max-w-prose font-body text-body-lg text-on-surface-muted text-pretty">
-        نشانی واردشده وجود ندارد یا جابه‌جا شده است.
+        نشانی واردشده وجود ندارد یا جابه‌جا شده است. از کالکشن مدیسا شروع کن.
       </p>
-
-      <Button className="mt-gutter-lg" onClick={() => navigate('/')}>
-        بازگشت به خانه
-      </Button>
+      <div className="mt-gutter-lg flex flex-wrap items-center justify-center gap-gutter-md">
+        <Button onClick={() => navigate('/')}>
+          بازگشت به خانه
+          <ArrowUpLeft aria-hidden="true" size={15} />
+        </Button>
+        <Button variant="secondary" onClick={() => navigate('/catalog')}>
+          مرور کاتالوگ
+        </Button>
+      </div>
     </section>
   )
 }

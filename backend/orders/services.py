@@ -250,22 +250,26 @@ def cancel_order(*, order_id, actor, reason):
         if payment.status not in (Payment.Status.SUCCEEDED, Payment.Status.FAILED, Payment.Status.REJECTED):
             payment.status = Payment.Status.CANCELLED
             payment.save(update_fields=("status", "updated_at"))
-            PaymentEvent.objects.create(
-                payment=payment,
-                event_type=PaymentEvent.EventType.CANCELLED,
-                outcome="order_cancelled",
-                reason=reason.strip(),
-                actor=actor,
+            PaymentEvent.objects.get_or_create(
                 idempotency_key=uuid.uuid5(payment.pk, "cancelled"),
+                defaults={
+                    "payment": payment,
+                    "event_type": PaymentEvent.EventType.CANCELLED,
+                    "outcome": "order_cancelled",
+                    "reason": reason.strip(),
+                    "actor": actor,
+                },
             )
         elif payment.status == Payment.Status.SUCCEEDED:
-            PaymentEvent.objects.create(
-                payment=payment,
-                event_type=PaymentEvent.EventType.REFUND_REQUIRED,
-                outcome="refund_required",
-                reason=reason.strip(),
-                actor=actor,
-                idempotency_key=uuid.uuid5(payment.pk, f"refund-required:{order.pk}"),
+            PaymentEvent.objects.get_or_create(
+                idempotency_key=uuid.uuid5(payment.pk, "refund-required"),
+                defaults={
+                    "payment": payment,
+                    "event_type": PaymentEvent.EventType.REFUND_REQUIRED,
+                    "outcome": "refund_required",
+                    "reason": reason.strip(),
+                    "actor": actor,
+                },
             )
     OrderEvent.objects.create(order=order, event_type="cancelled", reason=reason.strip(), actor=actor)
     return order, True

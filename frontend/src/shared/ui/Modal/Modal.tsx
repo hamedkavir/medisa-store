@@ -12,6 +12,7 @@ export interface ModalProps {
   children: ReactNode
   footer?: ReactNode
   size?: 'sm' | 'md' | 'lg'
+  variant?: 'dialog' | 'drawer'
   closeOnBackdrop?: boolean
   showCloseButton?: boolean
 }
@@ -30,6 +31,7 @@ export function Modal({
   children,
   footer,
   size = 'md',
+  variant = 'dialog',
   closeOnBackdrop = true,
   showCloseButton = true,
 }: ModalProps) {
@@ -83,11 +85,19 @@ export function Modal({
         if (closeOnBackdrop && event.target === dialogRef.current) onClose()
       }}
       className={cn(
-        'm-auto w-[calc(100%-2rem)] rounded-sm border border-outline-variant bg-surface-white p-0 text-on-surface backdrop:bg-primary/45',
-        sizeClasses[size],
+        'border border-outline-variant/70 bg-surface-white p-0 text-on-surface shadow-floating',
+        variant === 'drawer'
+          ? 'm-0 ms-0 me-auto h-dvh max-h-none w-[88vw] max-w-sm rounded-none border-0 border-e animate-drawer-in'
+          : 'm-auto w-[calc(100%-2rem)] rounded-md',
+        variant === 'dialog' && sizeClasses[size],
       )}
     >
-      <div className="flex max-h-[85svh] flex-col animate-dialog-in">
+      <div
+        className={cn(
+          'flex flex-col',
+          variant === 'drawer' ? 'h-full max-h-none' : 'max-h-[85svh] animate-dialog-in',
+        )}
+      >
         <header className="flex items-start justify-between gap-gutter-md border-b border-outline-variant px-gutter-lg py-gutter-md">
           <div className="flex flex-col gap-gutter-xs">
             <h2
@@ -111,7 +121,7 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="بستن"
-              className="inline-flex size-9 shrink-0 items-center justify-center rounded-sm text-on-surface-muted transition-colors duration-state-change hover:bg-surface-container hover:text-on-surface"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-sm text-on-surface-muted transition-colors duration-state-change hover:bg-surface-container hover:text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <Icon icon={X} size="md" />
             </button>

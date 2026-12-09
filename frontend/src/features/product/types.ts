@@ -33,12 +33,15 @@ export interface ProductDetail
   colors?: ProductColorOption[]
   sizes?: ProductSizeOption[]
   sku?: string
+  variantName?: string
   stockQuantity?: number
   specifications?: ProductSpecification[]
   shippingNote?: string
+  variants: Array<{ id: string; sku: string; name: string; price_toman: number; available_quantity: number; media: { id: string; url: string; alt_text: string }[] }>
 }
 
 export interface ProductSelection {
+  variantId: string
   color?: string
   size?: string
   quantity: number

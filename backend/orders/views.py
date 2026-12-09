@@ -25,7 +25,7 @@ from orders.cart_services import (
     remove_cart_item,
     set_cart_item_quantity,
 )
-from payments.gateways import GatewayUnavailable
+from payments.gateways import GatewayInitiationInProgress, GatewayInitiationUnknown, GatewayUnavailable
 from payments.models import CardTransferSubmission, Payment
 from payments.services import (
     confirm_cod_order,
@@ -33,7 +33,9 @@ from payments.services import (
     initiate_online_payment,
     process_gateway_callback,
     record_cod_collection,
+    resolve_ambiguous_payment_without_transaction,
     review_card_transfer,
+    safe_payment_redirect_url,
     submit_card_transfer,
     void_cod_collection,
 )
@@ -52,6 +54,9 @@ def _idempotency_key(request):
 
 
 def _order_payload(order, payment, *, created, request):
+    order.refresh_from_db(fields=("status", "confirmed_at", "cancelled_at"))
+    if payment:
+        payment.refresh_from_db(fields=("status", "redirect_url"))
     return {
         "order": OrderSerializer(order, context={"request": request}).data,
         "payment": {
@@ -59,7 +64,7 @@ def _order_payload(order, payment, *, created, request):
             "attempt_number": payment.attempt_number,
             "status": payment.status,
             "amount_toman": payment.amount_toman,
-            "redirect_url": payment.redirect_url,
+            "redirect_url": safe_payment_redirect_url(order, payment),
         } if payment else None,
         "created": created,
     }
@@ -75,12 +80,17 @@ def _request_cart(request):
 
 
 def _cart_payload(cart):
-    items = CartItem.objects.filter(cart=cart).select_related("variant__product", "variant__product__brand").order_by("created_at", "id")
+    items = CartItem.objects.filter(cart=cart).select_related("variant__product", "variant__product__brand").prefetch_related("variant__inventory_balances__warehouse", "variant__product__media", "variant__media").order_by("created_at", "id")
     output = []
     subtotal = 0
     for item in items:
         variant, product = item.variant, item.variant.product
         price = variant.effective_price_toman
+        balances = [balance for balance in variant.inventory_balances.all() if balance.warehouse.is_active]
+        available_quantity = sum(max(0, balance.sellable_quantity - balance.reserved_quantity) for balance in balances) if variant.is_active and product.is_active and product.is_published else 0
+        media = next((m for m in product.media.all() if m.is_primary), None) or next(iter(product.media.all()), None)
+        if media is None:
+            media = next((m for m in variant.media.all() if m.is_primary), None) or next(iter(variant.media.all()), None)
         line_total = price * item.quantity
         subtotal += line_total
         output.append({
@@ -89,11 +99,14 @@ def _cart_payload(cart):
             "sku": variant.sku,
             "variant_name": variant.name,
             "product_id": str(product.pk),
+            "product_slug": product.slug,
             "product_name": product.name,
             "brand_name": product.brand.name if product.brand_id else "",
             "quantity": item.quantity,
             "unit_price_toman": price,
             "line_total_toman": line_total,
+            "available_quantity": available_quantity,
+            "image": media.image.url if media else None,
         })
     return {"id": str(cart.pk), "items": output, "subtotal_toman": subtotal, "discount_toman": 0, "total_toman": subtotal}
 
@@ -186,9 +199,14 @@ class CheckoutView(APIView):
         except DjangoValidationError as error:
             raise _django_error(error) from None
 
-        if order.payment_method == Order.PaymentMethod.ONLINE and payment.status in (Payment.Status.PENDING, Payment.Status.INITIATED) and not payment.redirect_url:
+        if order.payment_method == Order.PaymentMethod.ONLINE and payment.status == Payment.Status.PENDING:
             try:
                 payment = initiate_online_payment(payment.pk)
+            except GatewayInitiationInProgress:
+                return Response({**_order_payload(order, payment, created=created, request=request), "detail": "درخواست پرداخت در حال انجام است."}, status=status.HTTP_202_ACCEPTED)
+            except GatewayInitiationUnknown:
+                payment.refresh_from_db()
+                return Response({**_order_payload(order, payment, created=created, request=request), "detail": "نتیجه پرداخت نامشخص است و نیازمند بررسی است."}, status=status.HTTP_409_CONFLICT)
             except GatewayUnavailable:
                 return Response(
                     {**_order_payload(order, payment, created=created, request=request), "detail": "درگاه پرداخت آنلاین پیکربندی نشده است یا موقتاً در دسترس نیست."},
@@ -196,6 +214,11 @@ class CheckoutView(APIView):
                 )
             except DjangoValidationError as error:
                 raise _django_error(error) from None
+
+        if order.payment_method == Order.PaymentMethod.ONLINE and payment.status == Payment.Status.INITIATING:
+            return Response({**_order_payload(order, payment, created=created, request=request), "detail": "درخواست پرداخت در حال انجام است."}, status=status.HTTP_202_ACCEPTED)
+        if order.payment_method == Order.PaymentMethod.ONLINE and payment.status == Payment.Status.INITIATION_UNKNOWN:
+            return Response({**_order_payload(order, payment, created=created, request=request), "detail": "نتیجه پرداخت نامشخص است و نیازمند بررسی است."}, status=status.HTTP_409_CONFLICT)
 
         return Response(
             _order_payload(order, payment, created=created, request=request),
@@ -253,11 +276,45 @@ class OnlinePaymentRetryView(APIView):
         try:
             payment = create_payment_retry(order_id=pk, customer=request.user, idempotency_key=_idempotency_key(request))
             payment = initiate_online_payment(payment.pk)
+        except GatewayInitiationInProgress:
+            return Response({"status": Payment.Status.INITIATING, "detail": "درخواست پرداخت در حال انجام است."}, status=status.HTTP_202_ACCEPTED)
+        except GatewayInitiationUnknown:
+            return Response({"status": Payment.Status.INITIATION_UNKNOWN, "detail": "نتیجه پرداخت نامشخص است و نیازمند بررسی است."}, status=status.HTTP_409_CONFLICT)
         except GatewayUnavailable:
             return Response({"detail": "درگاه پرداخت آنلاین در دسترس نیست."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except DjangoValidationError as error:
             raise _django_error(error) from None
-        return Response({"payment_id": payment.pk, "status": payment.status, "redirect_url": payment.redirect_url})
+        order = Order.objects.get(pk=pk)
+        payment.refresh_from_db(fields=("status", "redirect_url"))
+        order.refresh_from_db(fields=("status", "confirmed_at", "cancelled_at"))
+        return Response({
+            "payment_id": payment.pk,
+            "status": payment.status,
+            "redirect_url": safe_payment_redirect_url(order, payment),
+        })
+
+
+class AmbiguousPaymentReconciliationView(APIView):
+    permission_classes = (IsAuthenticated, IsAdminUser)
+
+    def post(self, request, payment_id):
+        serializer = AmbiguousPaymentReconciliationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            payment, changed = resolve_ambiguous_payment_without_transaction(
+                payment_id=payment_id,
+                actor=request.user,
+                reason=serializer.validated_data["reason"],
+                evidence_reference=serializer.validated_data["evidence_reference"],
+            )
+        except DjangoValidationError as error:
+            raise _django_error(error) from None
+        return Response({"payment_id": payment.pk, "status": payment.status, "changed": changed})
+
+
+class AmbiguousPaymentReconciliationSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=255, allow_blank=False)
+    evidence_reference = serializers.CharField(max_length=160, allow_blank=False)
 
 
 class CancelOrderSerializer(serializers.Serializer):

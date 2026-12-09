@@ -4,6 +4,7 @@ import { getCurrentUser, logout as logoutRequest } from './auth-service'
 import { AuthContext } from './auth-context'
 import type { AuthContextValue, AuthStatus } from './auth-context'
 import type { AuthenticatedUser } from './types'
+import { api, clearGuestToken, getGuestToken } from '@/shared/lib/api'
 
 const AUTH_LOAD_ERROR =
   'دریافت اطلاعات حساب انجام نشد. لطفاً دوباره تلاش کنید.'
@@ -77,6 +78,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshUser()
   }, [refreshUser])
 
+  useEffect(() => {
+    if (!user || !getGuestToken()) return
+    void Promise.allSettled([
+      api('/cart/merge/', { method: 'POST' }),
+      api('/wishlist/merge/', { method: 'POST' }),
+    ])
+  }, [user])
+
   const setAuthenticatedUser = useCallback(
     (nextUser: AuthenticatedUser) => {
       invalidatePending()
@@ -98,6 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     await logoutRequest()
+    clearGuestToken()
     clearAuthentication()
   }, [clearAuthentication])
 

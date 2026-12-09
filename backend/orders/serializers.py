@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from rest_framework import serializers
 
 from orders.models import Order, OrderItem
@@ -62,9 +64,23 @@ class OrderSerializer(serializers.ModelSerializer):
                 "status": payment.status,
                 "gateway_reference": payment.gateway_reference,
                 "created_at": payment.created_at,
+                "can_retry": self._payment_can_retry(order, payment),
             }
             for payment in order.payments.order_by("attempt_number")
         ]
+
+    @staticmethod
+    def _payment_can_retry(order, payment):
+        if order.status != Order.Status.PLACED or order.payment_method != Order.PaymentMethod.ONLINE:
+            return False
+        if payment.status in (Payment.Status.FAILED, Payment.Status.REJECTED, Payment.Status.EXPIRED):
+            return True
+        try:
+            parsed = urlsplit(payment.redirect_url or "")
+        except ValueError:
+            parsed = None
+        usable_redirect = parsed is not None and parsed.scheme == "https" and bool(parsed.netloc)
+        return payment.status == Payment.Status.PENDING or (payment.status == Payment.Status.INITIATED and usable_redirect)
 
     def get_card_transfer_submissions(self, order):
         return [

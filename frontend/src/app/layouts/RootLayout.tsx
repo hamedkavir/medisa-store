@@ -15,10 +15,7 @@ export function RootLayout() {
 
       <Header />
 
-      <main
-        id="main-content"
-        className="flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0"
-      >
+      <main id="main-content" className="flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <Outlet />
       </main>
 

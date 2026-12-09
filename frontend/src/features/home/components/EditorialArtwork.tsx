@@ -59,7 +59,7 @@ export function EditorialArtwork({
         dir="ltr"
         className="absolute bottom-gutter-md left-gutter-md font-label text-label-sm uppercase tracking-widest text-on-surface-muted"
       >
-        MEDISA — {variant === 'hero' ? 'NEW SEASON' : 'EDIT 01'}
+        MEDISA / {variant === 'hero' ? 'STYLE NOTES' : 'EDIT 01'}
       </span>
     </div>
   )

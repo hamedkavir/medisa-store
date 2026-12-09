@@ -6,17 +6,27 @@ from accounts.views import CurrentUserView, CsrfTokenView, LogoutView, OTPReques
 from addresses.views import AddressDetailView, AddressListCreateView, AddressSetDefaultView
 from config.api_views import HealthCheckView
 from locations.views import CityListView, ProvinceListView
+from catalog.public_api import PublicBrandList, PublicCategoryList, PublicCollectionList, PublicProductDetail, PublicProductList
+from wishlists.views import WishlistItemDeleteView, WishlistMergeView, WishlistView
 from orders.views import (
     CartItemDetailView, CartMergeView, CartView, CODCollectionView,
     CODCollectionVoidView, CODConfirmView, CardTransferReceiptView,
     CardTransferReviewView, CardTransferSubmissionView, CheckoutView,
     GatewayCallbackView, GuestCartCreateView, OnlinePaymentRetryView,
-    OrderCancelView, OrderDetailView, OrderListView, StaffOrderCancelView,
+    AmbiguousPaymentReconciliationView, OrderCancelView, OrderDetailView, OrderListView, StaffOrderCancelView,
 )
 
 app_name = "api"
 
 urlpatterns = [
+    path("catalog/categories/", PublicCategoryList.as_view(), name="catalog-categories"),
+    path("catalog/brands/", PublicBrandList.as_view(), name="catalog-brands"),
+    path("catalog/collections/", PublicCollectionList.as_view(), name="catalog-collections"),
+    path("catalog/products/", PublicProductList.as_view(), name="catalog-products"),
+    path("catalog/products/<str:slug>/", PublicProductDetail.as_view(), name="catalog-product-detail"),
+    path("wishlist/", WishlistView.as_view(), name="wishlist"),
+    path("wishlist/items/<uuid:pk>/", WishlistItemDeleteView.as_view(), name="wishlist-item"),
+    path("wishlist/merge/", WishlistMergeView.as_view(), name="wishlist-merge"),
     path("health/", HealthCheckView.as_view(), name="health"),
     path("auth/csrf/", CsrfTokenView.as_view(), name="auth-csrf"),
     path("auth/me/", CurrentUserView.as_view(), name="auth-me"),
@@ -44,5 +54,6 @@ urlpatterns = [
     path("staff/card-transfer-submissions/<uuid:pk>/review/", CardTransferReviewView.as_view(), name="card-transfer-review"),
     path("staff/card-transfer-submissions/<uuid:pk>/receipt/", CardTransferReceiptView.as_view(), name="card-transfer-receipt"),
     path("staff/payments/<uuid:pk>/cod-collections/", CODCollectionView.as_view(), name="cod-collection"),
+    path("staff/payments/<uuid:payment_id>/resolve-no-transaction/", AmbiguousPaymentReconciliationView.as_view(), name="payment-resolve-no-transaction"),
     path("staff/cod-collections/<uuid:pk>/void/", CODCollectionVoidView.as_view(), name="cod-collection-void"),
 ]

@@ -58,8 +58,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           className={cn(
-            'h-11 w-full rounded-sm border bg-surface-white px-gutter-md font-body text-body-md text-on-surface transition-colors duration-state-change placeholder:text-outline disabled:cursor-not-allowed disabled:bg-surface-container disabled:text-on-surface-muted',
-            'focus:border-primary focus:outline-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary',
+            'h-12 w-full rounded-sm border bg-surface-white px-gutter-md font-body text-body-md text-on-surface transition-[border-color,box-shadow] duration-state-change placeholder:text-on-surface-muted/80 disabled:cursor-not-allowed disabled:bg-surface-container disabled:text-on-surface-muted',
+            'focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
+            error ? 'focus-visible:ring-error' : 'focus-visible:ring-primary',
             error ? 'border-error' : 'border-outline-variant',
             className,
           )}

@@ -27,7 +27,7 @@ export function CartItemRow({
       ? item.product.compareAtPrice
       : null
   const quantity = Math.max(1, item.quantity)
-  const lineTotal = item.product.price * quantity
+  const lineTotal = item.lineTotalToman ?? item.product.price * quantity
   const compareLineTotal =
     compareAtPrice !== null ? compareAtPrice * quantity : null
   const maxQuantity = Math.max(quantity, item.maxQuantity ?? quantity)
@@ -38,12 +38,12 @@ export function CartItemRow({
   const variantText = variantParts.join(' • ')
 
   return (
-    <article className="flex flex-col gap-gutter-md rounded-sm border border-outline-variant bg-surface-white p-gutter-md sm:flex-row sm:items-center sm:justify-between lg:p-gutter-lg">
+    <article className="flex flex-col gap-gutter-md border-b border-outline-variant py-gutter-md sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-start gap-gutter-md">
         <Link
           to={`/product/${item.product.slug}`}
           aria-label={`مشاهده ${item.product.title}`}
-          className="block w-20 shrink-0 overflow-hidden rounded-sm border border-outline-variant sm:w-24"
+          className="media-frame block w-20 shrink-0 overflow-hidden sm:w-24"
         >
           <div className="aspect-[3/4]">
             <ResilientImage
@@ -85,7 +85,7 @@ export function CartItemRow({
 
             {quantity > 1 ? (
               <span className="font-body text-body-sm text-on-surface-muted">
-                قیمت واحد: {formatToman(item.product.price)}
+                قیمت واحد: {formatToman(item.unitPriceToman ?? item.product.price)}
               </span>
             ) : null}
           </div>
@@ -96,7 +96,7 @@ export function CartItemRow({
         <QuantitySelector
           value={quantity}
           max={maxQuantity}
-          onChange={(nextQuantity) => onQuantityChange?.(nextQuantity)}
+          onChange={(nextQuantity) => onQuantityChange?.(item.maxQuantity !== undefined && item.maxQuantity < quantity ? Math.min(nextQuantity, item.maxQuantity) : nextQuantity)}
           disabled={!onQuantityChange || unavailable}
         />
 

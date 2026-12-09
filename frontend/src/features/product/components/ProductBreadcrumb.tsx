@@ -20,7 +20,7 @@ export function ProductBreadcrumb({
   return (
     <nav
       aria-label="مسیر صفحه"
-      className="flex flex-wrap items-center gap-gutter-xs font-label text-label-md text-on-surface-muted"
+      className="breadcrumb mb-gutter-md text-label-sm"
     >
       <Link to="/" className={linkClasses}>
         خانه

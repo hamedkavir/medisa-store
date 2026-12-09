@@ -181,6 +181,7 @@ INSTALLED_APPS = [
     "inventory",
     "orders",
     "payments",
+    "wishlists",
 ]
 AUTH_USER_MODEL = "accounts.User"
 

@@ -1,31 +1,53 @@
+/* eslint-disable react-refresh/only-export-components */
+import { lazy, Suspense } from 'react'
+import type { ReactNode } from 'react'
 import { createBrowserRouter } from 'react-router'
-import { AccountPage } from '@/features/account/AccountPage'
-import { LoginPage } from '@/features/auth/LoginPage'
-import { CartPage } from '@/features/cart/CartPage'
-import { CatalogPage } from '@/features/catalog/CatalogPage'
-import { CheckoutPage } from '@/features/checkout/CheckoutPage'
-import { HomePage } from '@/features/home/HomePage'
-import { ProductPage } from '@/features/product/ProductPage'
-import { SearchPage } from '@/features/search/SearchPage'
-import { WishlistPage } from '@/features/wishlist/WishlistPage'
-import { NotFoundPage } from '@/pages/NotFoundPage'
 import { RootLayout } from './layouts/RootLayout'
+
+const HomePage = lazy(() => import('@/features/home/HomePage').then((module) => ({ default: module.HomePage })))
+const CatalogPage = lazy(() => import('@/features/catalog/CatalogPage').then((module) => ({ default: module.CatalogPage })))
+const SearchPage = lazy(() => import('@/features/search/SearchPage').then((module) => ({ default: module.SearchPage })))
+const ProductPage = lazy(() => import('@/features/product/ProductPage').then((module) => ({ default: module.ProductPage })))
+const CartPage = lazy(() => import('@/features/cart/CartPage').then((module) => ({ default: module.CartPage })))
+const CheckoutPage = lazy(() => import('@/features/checkout/CheckoutPage').then((module) => ({ default: module.CheckoutPage })))
+const LoginPage = lazy(() => import('@/features/auth/LoginPage').then((module) => ({ default: module.LoginPage })))
+const AccountPage = lazy(() => import('@/features/account/AccountPage').then((module) => ({ default: module.AccountPage })))
+const AddressesPage = lazy(() => import('@/features/account/AddressesPage').then((module) => ({ default: module.AddressesPage })))
+const OrdersPage = lazy(() => import('@/features/account/OrdersPage').then((module) => ({ default: module.OrdersPage })))
+const OrderDetailPage = lazy(() => import('@/features/account/OrdersPage').then((module) => ({ default: module.OrderDetailPage })))
+const WishlistPage = lazy(() => import('@/features/wishlist/WishlistPage').then((module) => ({ default: module.WishlistPage })))
+const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })))
+
+function PageLoading() {
+  return (
+    <div role="status" className="container-editorial page-shell text-center font-body text-body-md text-on-surface-muted">
+      در حال بارگذاری…
+    </div>
+  )
+}
+
+function LazyPage({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<PageLoading />}>{children}</Suspense>
+}
 
 export const router = createBrowserRouter([
   {
     path: '/',
     element: <RootLayout />,
     children: [
-      { index: true, element: <HomePage /> },
-      { path: 'catalog', element: <CatalogPage /> },
-      { path: 'search', element: <SearchPage /> },
-      { path: 'product/:slug', element: <ProductPage /> },
-      { path: 'cart', element: <CartPage /> },
-      { path: 'checkout', element: <CheckoutPage /> },
-      { path: 'login', element: <LoginPage /> },
-      { path: 'account', element: <AccountPage /> },
-      { path: 'wishlist', element: <WishlistPage /> },
-      { path: '*', element: <NotFoundPage /> },
+      { index: true, element: <LazyPage><HomePage /></LazyPage> },
+      { path: 'catalog', element: <LazyPage><CatalogPage /></LazyPage> },
+      { path: 'search', element: <LazyPage><SearchPage /></LazyPage> },
+      { path: 'product/:slug', element: <LazyPage><ProductPage /></LazyPage> },
+      { path: 'cart', element: <LazyPage><CartPage /></LazyPage> },
+      { path: 'checkout', element: <LazyPage><CheckoutPage /></LazyPage> },
+      { path: 'login', element: <LazyPage><LoginPage /></LazyPage> },
+      { path: 'account', element: <LazyPage><AccountPage /></LazyPage> },
+      { path: 'account/addresses', element: <LazyPage><AddressesPage /></LazyPage> },
+      { path: 'account/orders', element: <LazyPage><OrdersPage /></LazyPage> },
+      { path: 'account/orders/:id', element: <LazyPage><OrderDetailPage /></LazyPage> },
+      { path: 'wishlist', element: <LazyPage><WishlistPage /></LazyPage> },
+      { path: '*', element: <LazyPage><NotFoundPage /></LazyPage> },
     ],
   },
 ])

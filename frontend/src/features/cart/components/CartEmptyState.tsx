@@ -7,7 +7,7 @@ const primaryLinkClasses =
 
 export function CartEmptyState() {
   return (
-    <div className="mt-gutter-lg flex flex-col items-center justify-center gap-gutter-md border border-outline-variant bg-surface-white px-gutter-lg py-section text-center">
+    <div className="mt-gutter-lg flex flex-col items-center justify-center gap-gutter-md rounded-sm border border-outline-variant bg-surface-white px-gutter-lg py-gutter-xl text-center">
       <span className="inline-flex size-12 items-center justify-center rounded-full bg-soft-sage-tint text-soft-sage-deep">
         <Icon icon={ShoppingBag} size="lg" />
       </span>
@@ -17,8 +17,7 @@ export function CartEmptyState() {
           سبد خرید شما خالی است
         </h2>
         <p className="mx-auto max-w-prose font-body text-body-md text-on-surface-muted">
-          محصولات موردنظرت را از کاتالوگ انتخاب کن. افزودن به سبد خرید پس از
-          اتصال فروشگاه فعال می‌شود.
+          از میان محصولات مدیسا انتخاب کن و هر زمان خواستی برای خرید بازگرد.
         </p>
       </div>
 

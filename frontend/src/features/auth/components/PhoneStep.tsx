@@ -29,7 +29,7 @@ export function PhoneStep({
   return (
     <div className="flex flex-col gap-gutter-md">
       <div className="flex flex-col gap-gutter-xs">
-        <h1 className="font-headline text-headline-md text-on-surface">
+        <h1 className="editorial-title text-headline-md text-on-surface">
           ورود یا ثبت‌نام
         </h1>
         <p className="font-body text-body-sm text-on-surface-muted">

@@ -26,6 +26,7 @@ export function ProductPurchaseActions({
   return (
     <div className="flex flex-col gap-gutter-xs">
       <Button
+        variant="rose"
         size="lg"
         fullWidth
         disabled={!available || !canPurchase || !onAddToCart}
