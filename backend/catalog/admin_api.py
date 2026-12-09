@@ -250,3 +250,270 @@ class AdminProductDeactivateView(APIView):
         product.save(update_fields=("is_active", "updated_at"))
 
         return Response(AdminProductReadSerializer(product).data)
+
+
+# ---------------------------------------------------------------------------
+# Category and brand administration
+# ---------------------------------------------------------------------------
+
+
+def _raise_serializer_validation(exc):
+    detail = getattr(exc, "message_dict", None)
+    if detail is None:
+        detail = {"detail": exc.messages}
+    raise ValidationError(detail) from exc
+
+
+def _validate_boolean_filter(params, queryset, field_name):
+    value = params.get(field_name)
+    if value is None:
+        return queryset
+    normalized = value.lower()
+    if normalized not in ("true", "false"):
+        raise ValidationError(
+            {field_name: "مقدار باید true یا false باشد."}
+        )
+    return queryset.filter(**{field_name: normalized == "true"})
+
+
+class AdminCategoryWriteSerializer(serializers.ModelSerializer):
+    parent = serializers.PrimaryKeyRelatedField(
+        queryset=Category.objects.all(),
+        required=False,
+        allow_null=True,
+    )
+
+    class Meta:
+        model = Category
+        fields = (
+            "name",
+            "slug",
+            "description",
+            "parent",
+            "position",
+            "is_active",
+        )
+
+    def validate_parent(self, parent):
+        if parent is None or self.instance is None:
+            return parent
+
+        ancestor = parent
+        visited = set()
+        while ancestor is not None:
+            if ancestor.pk == self.instance.pk:
+                raise serializers.ValidationError(
+                    "دسته‌بندی نمی‌تواند والد خودش یا یکی از زیرمجموعه‌هایش باشد."
+                )
+            if ancestor.pk in visited:
+                raise serializers.ValidationError(
+                    "ساختار والدین دسته‌بندی دارای چرخه است."
+                )
+            visited.add(ancestor.pk)
+            ancestor = ancestor.parent
+        return parent
+
+    def create(self, validated_data):
+        try:
+            return Category.objects.create(**validated_data)
+        except DjangoValidationError as exc:
+            _raise_serializer_validation(exc)
+
+    def update(self, instance, validated_data):
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        try:
+            instance.save()
+        except DjangoValidationError as exc:
+            _raise_serializer_validation(exc)
+        return instance
+
+
+class AdminCategoryReadSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "description",
+            "parent",
+            "is_active",
+            "position",
+            "created_at",
+            "updated_at",
+        )
+
+
+class AdminCategoryQuerysetMixin:
+    def get_queryset(self):
+        queryset = Category.objects.select_related("parent")
+        params = self.request.query_params
+
+        search = params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(name__icontains=search) | Q(slug__icontains=search)
+            )
+
+        parent = params.get("parent")
+        if parent is not None:
+            if parent.lower() in ("null", "root"):
+                queryset = queryset.filter(parent__isnull=True)
+            else:
+                parent_id = serializers.UUIDField().run_validation(parent)
+                queryset = queryset.filter(parent_id=parent_id)
+
+        return _validate_boolean_filter(params, queryset, "is_active").order_by(
+            "position", "name", "pk"
+        )
+
+
+class AdminCategoryListCreateView(
+    AdminCategoryQuerysetMixin,
+    generics.ListCreateAPIView,
+):
+    def get_permissions(self):
+        codename = (
+            "catalog.add_category"
+            if self.request.method == "POST"
+            else "catalog.view_category"
+        )
+        return [staff_permission(codename)()]
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return AdminCategoryWriteSerializer
+        return AdminCategoryReadSerializer
+
+
+class AdminCategoryDetailView(
+    AdminCategoryQuerysetMixin,
+    generics.RetrieveUpdateAPIView,
+):
+    http_method_names = ("get", "patch", "head", "options")
+
+    def get_permissions(self):
+        codename = (
+            "catalog.change_category"
+            if self.request.method == "PATCH"
+            else "catalog.view_category"
+        )
+        return [staff_permission(codename)()]
+
+    def get_serializer_class(self):
+        if self.request.method == "PATCH":
+            return AdminCategoryWriteSerializer
+        return AdminCategoryReadSerializer
+
+
+class AdminCategoryDeactivateView(APIView):
+    permission_classes = (staff_permission("catalog.change_category"),)
+
+    def post(self, request, pk):
+        category = get_object_or_404(Category, pk=pk)
+        if category.is_active:
+            category.is_active = False
+            category.save(update_fields=("is_active", "updated_at"))
+        return Response(AdminCategoryReadSerializer(category).data)
+
+
+class AdminBrandWriteSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Brand
+        fields = ("name", "slug", "description", "is_active")
+
+    def create(self, validated_data):
+        instance = Brand(**validated_data)
+        try:
+            instance.full_clean()
+            instance.save()
+        except DjangoValidationError as exc:
+            _raise_serializer_validation(exc)
+        return instance
+
+    def update(self, instance, validated_data):
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+        try:
+            instance.full_clean()
+            instance.save()
+        except DjangoValidationError as exc:
+            _raise_serializer_validation(exc)
+        return instance
+
+
+class AdminBrandReadSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Brand
+        fields = (
+            "id",
+            "name",
+            "slug",
+            "description",
+            "is_active",
+            "created_at",
+            "updated_at",
+        )
+
+
+class AdminBrandQuerysetMixin:
+    def get_queryset(self):
+        queryset = Brand.objects.all()
+        search = self.request.query_params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(name__icontains=search) | Q(slug__icontains=search)
+            )
+        return _validate_boolean_filter(
+            self.request.query_params, queryset, "is_active"
+        ).order_by("name", "pk")
+
+
+class AdminBrandListCreateView(
+    AdminBrandQuerysetMixin,
+    generics.ListCreateAPIView,
+):
+    def get_permissions(self):
+        codename = (
+            "catalog.add_brand"
+            if self.request.method == "POST"
+            else "catalog.view_brand"
+        )
+        return [staff_permission(codename)()]
+
+    def get_serializer_class(self):
+        if self.request.method == "POST":
+            return AdminBrandWriteSerializer
+        return AdminBrandReadSerializer
+
+
+class AdminBrandDetailView(
+    AdminBrandQuerysetMixin,
+    generics.RetrieveUpdateAPIView,
+):
+    http_method_names = ("get", "patch", "head", "options")
+
+    def get_permissions(self):
+        codename = (
+            "catalog.change_brand"
+            if self.request.method == "PATCH"
+            else "catalog.view_brand"
+        )
+        return [staff_permission(codename)()]
+
+    def get_serializer_class(self):
+        if self.request.method == "PATCH":
+            return AdminBrandWriteSerializer
+        return AdminBrandReadSerializer
+
+
+class AdminBrandDeactivateView(APIView):
+    permission_classes = (staff_permission("catalog.change_brand"),)
+
+    def post(self, request, pk):
+        brand = get_object_or_404(Brand, pk=pk)
+        if brand.is_active:
+            brand.is_active = False
+            brand.save(update_fields=("is_active", "updated_at"))
+        return Response(AdminBrandReadSerializer(brand).data)
