@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import TestCase
 
-from catalog.models import Brand, Category, Product
+from catalog.models import Brand, Category, create_product
 from rest_framework.test import APIClient
 
 
@@ -26,6 +26,14 @@ class AdminCategoryBrandAPITests(TestCase):
         )
         user.user_permissions.add(permission)
 
+        for cache_name in (
+            "_perm_cache",
+            "_user_perm_cache",
+            "_group_perm_cache",
+        ):
+            if hasattr(user, cache_name):
+                delattr(user, cache_name)
+    
     def authenticate(self, user=None):
         self.client.force_authenticate(user=user)
 
@@ -205,11 +213,17 @@ class AdminCategoryBrandAPITests(TestCase):
 
     def test_brand_deactivation_preserves_existing_products(self):
         brand = Brand.objects.create(name="زارا", slug="zara")
-        product = Product.objects.create(
-            name="مانتو زارا",
-            slug="zara-mantou",
-            brand=brand,
-            base_price_toman=500000,
+        product, _variant = create_product(
+            product_data={
+                "name": "مانتو زارا",
+                "slug": "zara-mantou",
+                "brand": brand,
+                "base_price_toman": 500000,
+            },
+            first_variant_data={
+                "sku": "zara-mantou-default",
+            },
+            categories=[self.parent],
         )
         self.grant(self.staff, "change_brand")
         self.authenticate(self.staff)
