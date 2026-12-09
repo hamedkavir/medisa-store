@@ -8,6 +8,11 @@ from config.api_views import HealthCheckView
 from locations.views import CityListView, ProvinceListView
 from catalog.public_api import PublicBrandList, PublicCategoryList, PublicCollectionList, PublicProductDetail, PublicProductList
 from wishlists.views import WishlistItemDeleteView, WishlistMergeView, WishlistView
+from catalog.admin_api import (
+    AdminProductDeactivateView,
+    AdminProductDetailView,
+    AdminProductListCreateView,
+)
 from orders.views import (
     CartItemDetailView, CartMergeView, CartView, CODCollectionView,
     CODCollectionVoidView, CODConfirmView, CardTransferReceiptView,
@@ -15,6 +20,7 @@ from orders.views import (
     GatewayCallbackView, GuestCartCreateView, OnlinePaymentRetryView,
     AmbiguousPaymentReconciliationView, OrderCancelView, OrderDetailView, OrderListView, StaffOrderCancelView,
 )
+
 
 app_name = "api"
 
@@ -57,4 +63,19 @@ urlpatterns = [
     path("staff/payments/<uuid:pk>/cod-collections/", CODCollectionView.as_view(), name="cod-collection"),
     path("staff/payments/<uuid:payment_id>/resolve-no-transaction/", AmbiguousPaymentReconciliationView.as_view(), name="payment-resolve-no-transaction"),
     path("staff/cod-collections/<uuid:pk>/void/", CODCollectionVoidView.as_view(), name="cod-collection-void"),
+    path(
+        "admin/catalog/products/",
+        AdminProductListCreateView.as_view(),
+        name="admin-product-list",
+    ),
+    path(
+        "admin/catalog/products/<uuid:pk>/",
+        AdminProductDetailView.as_view(),
+        name="admin-product-detail",
+    ),
+    path(
+        "admin/catalog/products/<uuid:pk>/deactivate/",
+        AdminProductDeactivateView.as_view(),
+        name="admin-product-deactivate",
+    ),
 ]

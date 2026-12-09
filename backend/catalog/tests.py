@@ -595,3 +595,197 @@ class CatalogPrimaryMediaConcurrencyTests(TransactionTestCase):
             1,
         )
         self.assertEqual(ProductPrimaryMedia.objects.filter(product=product).count(), 1)
+
+
+class AdminProductAPITests(TestCase):
+    def setUp(self):
+        from django.contrib.auth import get_user_model
+        from rest_framework.test import APIClient
+
+        self.User = get_user_model()
+        self.client = APIClient()
+        self.category = Category.objects.create(name="مانتو", slug="mantou")
+        self.staff = self.User.objects.create_user("09121110001")
+        self.staff.is_staff = True
+        self.staff.save(update_fields=("is_staff",))
+        self.customer = self.User.objects.create_user("09121110002")
+
+    def grant(self, user, codename):
+        from django.contrib.auth.models import Permission
+
+        permission = Permission.objects.get(
+            content_type__app_label="catalog",
+            codename=codename,
+        )
+        user.user_permissions.add(permission)
+
+    def authenticate(self, user):
+        self.client.force_authenticate(user=user)
+
+    def product_payload(self, **overrides):
+        payload = {
+            "name": "مانتو تابستانی",
+            "slug": "summer-mantou",
+            "description": "توضیحات محصول",
+            "base_price_toman": 500000,
+            "is_active": True,
+            "is_published": False,
+            "categories": [str(self.category.pk)],
+            "first_variant": {
+                "sku": "MANTOU-001",
+                "name": "سایز فری",
+            },
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_anonymous_user_cannot_list_products(self):
+        response = self.client.get("/api/v1/admin/catalog/products/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_customer_cannot_list_products(self):
+        self.authenticate(self.customer)
+        response = self.client.get("/api/v1/admin/catalog/products/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_without_permission_cannot_list_products(self):
+        self.authenticate(self.staff)
+        response = self.client.get("/api/v1/admin/catalog/products/")
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_with_view_permission_can_list_products(self):
+        self.grant(self.staff, "view_product")
+        self.authenticate(self.staff)
+
+        response = self.client.get("/api/v1/admin/catalog/products/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("results", response.data)
+
+    def test_staff_with_add_permission_can_create_product(self):
+        self.grant(self.staff, "add_product")
+        self.authenticate(self.staff)
+
+        response = self.client.post(
+            "/api/v1/admin/catalog/products/",
+            self.product_payload(),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201)
+        product = Product.objects.get(slug="summer-mantou")
+        self.assertEqual(product.variants.count(), 1)
+        self.assertEqual(product.categories.count(), 1)
+
+    def test_staff_without_add_permission_cannot_create_product(self):
+        self.authenticate(self.staff)
+
+        response = self.client.post(
+            "/api/v1/admin/catalog/products/",
+            self.product_payload(),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Product.objects.filter(slug="summer-mantou").exists())
+
+    def test_staff_with_change_permission_can_update_product(self):
+        product, _ = create_product(
+            product_data={
+                "name": "مانتو",
+                "slug": "mantou-update",
+                "base_price_toman": 400000,
+            },
+            categories=[self.category],
+            first_variant_data={"sku": "MANTOU-UPDATE"},
+        )
+        self.grant(self.staff, "change_product")
+        self.authenticate(self.staff)
+
+        response = self.client.patch(
+            f"/api/v1/admin/catalog/products/{product.pk}/",
+            {"name": "مانتو ویرایش‌شده"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        product.refresh_from_db()
+        self.assertEqual(product.name, "مانتو ویرایش‌شده")
+
+    def test_staff_with_change_permission_can_deactivate_product(self):
+        product, _ = create_product(
+            product_data={
+                "name": "مانتو",
+                "slug": "mantou-deactivate",
+                "base_price_toman": 400000,
+            },
+            categories=[self.category],
+            first_variant_data={"sku": "MANTOU-DEACTIVATE"},
+        )
+        self.grant(self.staff, "change_product")
+        self.authenticate(self.staff)
+
+        response = self.client.post(
+            f"/api/v1/admin/catalog/products/{product.pk}/deactivate/"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        product.refresh_from_db()
+        self.assertFalse(product.is_active)
+
+    def test_staff_without_change_permission_cannot_deactivate_product(self):
+        product, _ = create_product(
+            product_data={
+                "name": "مانتو",
+                "slug": "mantou-no-permission",
+                "base_price_toman": 400000,
+            },
+            categories=[self.category],
+            first_variant_data={"sku": "MANTOU-NO-PERM"},
+        )
+        self.authenticate(self.staff)
+
+        response = self.client.post(
+            f"/api/v1/admin/catalog/products/{product.pk}/deactivate/"
+        )
+
+        self.assertEqual(response.status_code, 403)
+        product.refresh_from_db()
+        self.assertTrue(product.is_active)
+
+
+    def test_product_list_can_filter_by_active_status(self):
+        create_product(
+            product_data={
+                "name": "محصول فعال",
+                "slug": "active-product",
+                "base_price_toman": 100000,
+            },
+            categories=[self.category],
+            first_variant_data={"sku": "ACTIVE-PRODUCT"},
+        )
+        inactive_product, _ = create_product(
+            product_data={
+                "name": "محصول غیرفعال",
+                "slug": "inactive-product",
+                "base_price_toman": 100000,
+            },
+            categories=[self.category],
+            first_variant_data={"sku": "INACTIVE-PRODUCT"},
+        )
+        inactive_product.is_active = False
+        inactive_product.save(update_fields=("is_active", "updated_at"))
+
+        self.grant(self.staff, "view_product")
+        self.authenticate(self.staff)
+
+        response = self.client.get(
+            "/api/v1/admin/catalog/products/?is_active=false"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(
+            response.data["results"][0]["slug"],
+            "inactive-product",
+        )
