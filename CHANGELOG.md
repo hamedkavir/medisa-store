@@ -2,6 +2,23 @@
 
 Notable project changes are recorded here in reverse chronological order.
 
+## 2026-12-09
+
+### Added
+- Phase 5.3 storefront/commerce integration merged through PR #5: public catalog, wishlist, guest/customer cart, checkout, customer orders, and related account/address/payment frontend integration.
+- Expanded demo product seed command to support 50 products with dry-run-by-default behavior and explicit `--apply`.
+
+### Changed
+- Updated `PLAN.md` and `README.md` to reflect the merged Phase 5.3 implementation and distinguish the remaining Phase 5.4 React administration work.
+- Clarified that selected staff order/payment endpoints are not a complete administration API or admin panel.
+
+### Verification
+- PR #5 reported frontend lint and production build checks as passing. A complete real-browser end-to-end checkout/payment journey is not claimed as verified.
+- Demo seed command validation: Python compilation and `git diff --check` passed; **232 catalog/inventory tests passed**.
+- Seed execution reused all 50 existing demo products without creating products, images, or stock movements in that run; unrelated products were left untouched.
+- Read-only verification found 50 MED opening movements across 50 SKUs and 27 primary images, with no missing/mismatched primary-media registry entries.
+- Seed command commit `bf2c609` was pushed to `origin/main`.
+
 ## 2026-12-05
 
 ### Added
