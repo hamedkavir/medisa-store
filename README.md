@@ -4,7 +4,7 @@
 
 MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce project for customers in Iran.
 
-**Current status (2026-12-05):** Backend Phase 1–3 is implemented. The React/TypeScript/Vite frontend foundation and store page UIs are implemented, and authentication is integrated end-to-end with Django SessionAuthentication and CSRF. A real Django + Vite test verified new-customer OTP registration, session persistence after reload, and logout. Store-domain product/catalog/search/cart/wishlist/checkout/order backend APIs and their frontend data integration remain pending.
+**Current status (2026-12-09):** Backend foundation, accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. A dedicated React administration panel and complete staff-management APIs remain planned. A complete real-browser end-to-end checkout/payment run is not yet established.
 
 ## Architecture
 
@@ -36,44 +36,44 @@ Authentication is session-based. The project does not use JWT or bearer-token au
 - Approved 1404 geographic release imported and verified: 31 provinces and 1,481 cities.
 - Public, read-only province and city APIs.
 - Customer address CRUD, ownership enforcement, validation, default-address management, and PostgreSQL transaction/locking safeguards.
+- Public catalog APIs for categories, brands, collections, product listing/detail, search, filters, and sorting.
+- Wishlist APIs, guest/authenticated cart operations and merge, checkout, customer order history/detail/actions, and payment workflows.
+- Selected staff order/payment actions, including card-transfer review/receipt and COD collection; these are limited operational endpoints, not a complete administration API.
 
 ## Frontend and authentication status
 
-- The React + TypeScript + Vite frontend foundation, Persian RTL design system, routing, store layout, and page UIs are implemented.
-- Login and Account share a single `AuthProvider` state. Authentication remains session-based with CSRF; no JWT or bearer token is used.
-- The real integration test on **2026-12-05** used the actual Django backend and actual Vite frontend through the same-origin Vite development proxy. No mock or fetch stub was used.
-- A previously unregistered test number returned `USER_NOT_FOUND` before the test.
-- OTP request returned HTTP 200. The development console provider was used to obtain the code privately. OTP verification returned HTTP 200 and automatically created a normal customer account.
-- The login success screen appeared, and `/account` loaded the account information.
-- A full page reload followed by `GET /api/v1/auth/me/` returned HTTP 200, confirming the session persisted.
-- `GET /api/v1/auth/csrf/` returned HTTP 200. `POST /api/v1/auth/logout/` returned HTTP 200. After reload, `GET /api/v1/auth/me/` returned HTTP 403, confirming session invalidation.
-- An earlier failed test used a staff/superuser number. Current policy intentionally denies OTP customer login to staff, superuser, and inactive accounts. The challenge was consumed but login was rejected. This is expected behavior covered by backend tests, not an OTP defect.
-- No phone numbers, OTP values, cookies, CSRF tokens, or other personal data are recorded here.
+- React + TypeScript + Vite storefront, Persian RTL design system, routing, shared authentication state, and Vite development proxy are implemented.
+- Storefront routes cover Home, Catalog, Search, Product, Cart, Checkout, Login, Account, Addresses, Orders, Order Detail, and Wishlist.
+- Customer authentication uses Iranian phone number + OTP, Django sessions, cookies, and CSRF. JWT/bearer-token authentication is not used.
+- PR #5 merged the storefront/commerce integration into `main`. The merged work connects the frontend to the existing catalog, wishlist, cart, checkout, order, address, and payment APIs. Its reported frontend lint and production build checks passed.
+- A real Django + Vite authentication integration test on 2026-12-05 verified new-customer OTP registration, session persistence after reload, and logout. This verifies the authentication flow, not the complete commerce checkout lifecycle.
 
-Not yet verified or integrated:
+Not yet complete or not established by current verification:
 
-- Product/catalog/search/cart/wishlist/checkout/order backend APIs and real data integration.
-- Frontend customer-address management page.
-- Live Kavenegar SMS delivery in production.
-- Production same-origin deployment; the verified test used the Vite development proxy.
+- Dedicated React staff administration panel and the complete staff-management API surface.
+- Full real-browser end-to-end verification of the customer journey through checkout and payment outcomes.
+- Production-selected/configured online payment gateway and live SMS delivery.
+- Production same-origin deployment, shipping charges, taxes, discounts/promotions, and full fulfillment/delivery workflows.
 
 ## API overview
 
-| Method | Endpoint | Access |
-|---|---|---|
-| GET | `/api/v1/health/` | Public |
-| GET | `/api/v1/auth/csrf/` | Public |
-| GET | `/api/v1/auth/me/` | Authenticated session |
-| POST | `/api/v1/auth/logout/` | Authenticated session + CSRF |
-| POST | `/api/v1/auth/otp/request/` | Public + CSRF |
-| POST | `/api/v1/auth/otp/verify/` | Public + CSRF |
-| GET | `/api/v1/locations/provinces/` | Public |
-| GET | `/api/v1/locations/cities/` | Public; optional `province_id` filter |
-| GET, POST | `/api/v1/account/addresses/` | Active customer session |
-| GET, PATCH, DELETE | `/api/v1/account/addresses/{id}/` | Owner active customer session |
-| POST | `/api/v1/account/addresses/{id}/set-default/` | Owner active customer session |
+The versioned API is under `/api/v1/`. The following endpoint groups are implemented; individual methods and permissions are enforced by the corresponding views.
 
-The address model stores a City foreign key; Province is derived through City. Address fields include district and street. Customer ownership is taken from the authenticated session, never from request data.
+| API group | Representative routes |
+|---|---|
+| Health and authentication | `/health/`, `/auth/csrf/`, `/auth/me/`, `/auth/logout/`, `/auth/otp/request/`, `/auth/otp/verify/` |
+| Geographic data | `/locations/provinces/`, `/locations/cities/` |
+| Customer addresses | `/account/addresses/`, `/account/addresses/{id}/`, `/account/addresses/{id}/set-default/` |
+| Public catalog | `/catalog/categories/`, `/catalog/brands/`, `/catalog/collections/`, `/catalog/products/`, `/catalog/products/{slug}/` |
+| Wishlist | `/wishlist/` and its item/merge operations |
+| Guest and customer cart | `/cart/guest/`, `/cart/`, cart item operations, and merge |
+| Checkout and customer orders | `/checkout/`, `/orders/`, `/orders/{id}/`, and supported order actions |
+| Payments | Payment callback, retry, and card-transfer submission workflows |
+| Selected staff operations | Authorized order cancellation, card-transfer review/receipt, COD collection, and ambiguous-payment reconciliation |
+
+Customer address ownership is derived from the authenticated session, never from request data. The address model stores a City foreign key; Province is derived through City. Address fields include district and street.
+
+**Administration boundary:** the staff routes above cover selected operational actions only. They do not provide full catalog CRUD, warehouse transfer management, staff order search, customer administration, review moderation, or a complete dashboard/reporting API. These are planned for Phase 5.4.
 
 ## Repository layout
 
