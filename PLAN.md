@@ -1,6 +1,6 @@
 # MEDISA — Project Plan
 
-Last updated: 2026-12-07
+Last updated: 2026-12-09
 
 ## Project Overview
 
@@ -107,7 +107,7 @@ Brand direction:
 
 ## Phase 5 — Store Core and Frontend Commerce
 
-**Status: Backend implementation completed through Phase 5.2B and verified. Frontend commerce integration and the dedicated React administration panel remain planned execution packages.**
+**Status: Phase 5.1–5.3 implementation is merged into `main`. Storefront commerce integration is implemented; the dedicated React administration panel remains planned.**
 
 ### Phase 5.1 — Product Catalog
 
@@ -134,36 +134,41 @@ Brand direction:
 
 ### Phase 5.3 — React Storefront Commerce Integration
 
-**Status: Planned — execution package recorded; implementation not yet started/verified.**
+**Status: Implemented and merged into `main` through PR #5. Frontend lint and production build passed; complete browser-based customer-journey verification remains outstanding.**
 
-Implement Phase 5.3 in the following order to keep dependencies clear and reduce rework:
+Implemented scope:
+- [x] Public catalog APIs for categories, brands, collections, product listing/detail, search, filtering, and sorting.
+- [x] Storefront integration for Home, Catalog, Search, and Product routes.
+- [x] Wishlist APIs and frontend integration, including guest/customer behavior and merge support.
+- [x] Guest and authenticated carts, cart item operations, and guest-to-customer cart merge.
+- [x] Checkout using server-side pricing and the existing order/payment workflows.
+- [x] Customer order list/detail and supported customer order/payment actions.
+- [x] Customer address, geographic selection, account, authentication, and order-related storefront routes.
+- [x] Staff-facing API actions for selected order cancellation, card-transfer review/receipt, COD collection, and ambiguous payment reconciliation.
 
-1. **5.3A — API foundation and public catalog:** establish any shared frontend API/query infrastructure needed; implement the missing public catalog APIs (products, categories, brands, collections, search, filtering, and product detail); connect Home, Catalog, Search, and Product pages.
-2. **5.3B — Wishlist and cart:** implement the missing wishlist model/API and connect wishlist behavior; connect guest and authenticated carts, item updates/removal, and guest-to-customer cart merge.
-3. **5.3C — Addresses and order history:** build the customer address-management UI using the existing address CRUD and province/city APIs; connect order history, order details, payment status, and supported order actions.
-4. **5.3D — Checkout and payment:** connect checkout using server-calculated prices, address selection, supported payment methods, idempotency, and the existing payment/order response semantics. Account for the unconfigured online gateway behavior; do not interpret its service-unavailable response as proof that no order was created.
-5. **5.3E — End-to-end verification:** verify the complete customer journey, including guest-to-customer transitions, loading/empty/validation/permission/API-error states in Persian RTL, and purchase-flow tests against the isolated test environment.
+**Current boundary and verification:**
+- The PR #5 merge added the storefront/commerce integration to `main`. Its reported frontend lint and production build checks passed.
+- The repository inspection confirms the relevant catalog, wishlist, cart, checkout, order, payment, address, and geographic routes are present.
+- A complete real-browser end-to-end run covering guest-to-customer conversion through a successful order/payment lifecycle has not been established by the available evidence.
+- The online gateway is not yet production-selected/configured; shipping charges, taxes, discounts/promotions, and full fulfillment/delivery workflows remain outside this phase.
+- Selected staff actions exist, but they do not constitute a complete staff administration API or a React admin panel.
 
-The packages above are an execution sequence, not evidence that missing APIs already exist. Preserve the existing session/CSRF authentication foundation; do not introduce JWT or redesign authentication.
+Preserve the existing session/CSRF authentication foundation; do not introduce JWT or redesign customer authentication as part of storefront work.
 
 ### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: Planned — execution package recorded; implementation not yet started/verified.**
+**Status: Planned — no dedicated React admin routes or complete administration API set are present in the inspected `main` branch.**
 
-Build a dedicated Persian RTL React administration area backed by authenticated Django REST Framework administration APIs. Django Admin may remain available as a technical/support tool and is not a substitute for this interface.
+The existing Django Admin and selected staff endpoints provide limited operational tools, but they do not satisfy the dedicated React administration deliverable. The current API surface does not provide complete staff workflows for catalog CRUD, inventory transfer operations, staff order search/management, customer management, review moderation, or dashboards/reports.
 
-Planned functional scope:
-- [ ] Admin authentication/session handling, role-aware navigation, and permission-denied states using the existing session/CSRF architecture.
-- [ ] Dashboard and operational summaries appropriate to the staff role.
-- [ ] Product, variant, SKU, pricing, publication, and product/variant media management.
-- [ ] Category hierarchy, brands, collections, configurable attributes, and product assignments.
-- [ ] Inventory balances, stock adjustments, warehouse operations, transfers, receipts, and shortage visibility, consistent with approved inventory rules.
-- [ ] Order search/details and authorized order/payment review and management workflows.
-- [ ] Customer and address lookup, customer review moderation, and approved customer-service workflows.
-- [ ] Role-scoped reports, audit visibility, and operational settings where supported by approved designs and APIs.
-- [ ] Responsive Persian RTL UI, validation/error handling, and integration tests for critical staff workflows.
+Execution sequence:
 
-Derive the exact screen breakdown and staff-role permission matrix from existing backend APIs and approved decisions before implementation. Do not invent roles, permissions, or business workflows.
+1. **5.4A — Staff identity, authentication, and authorization design:** inspect the existing staff account/password workflow and permission model; decide the staff sign-in/session flow and role/permission response needed by the frontend. Customer OTP login intentionally excludes staff, superusers, and inactive users. The current `/api/v1/auth/me/` response does not expose staff role/permission metadata. Preserve session authentication and CSRF; do not introduce JWT.
+2. **5.4B — Administration APIs:** implement only the approved, permission-scoped endpoints needed for catalog management, inventory/warehouse operations, staff order/payment workflows, customer/address lookup, and other approved operational tasks. Reuse existing models/services and approved inventory decisions; do not duplicate business logic in views.
+3. **5.4C — React administration UI:** add protected admin routes, role-aware navigation, dashboard, and the approved management screens in Persian RTL.
+4. **5.4D — Security and workflow verification:** test staff authentication, permission boundaries, audit-sensitive actions, validation, concurrency, and critical workflows using the isolated test database; verify the UI against the real backend.
+
+Do not invent staff roles, permissions, dashboard metrics, or business workflows. Final screen breakdown and permission matrix must be based on inspected backend permissions and explicit approved decisions. Django Admin may remain available as a technical/support tool, not as a substitute for the React interface.
 
 ## Phase 6 — Commerce and Operations
 
@@ -177,15 +182,16 @@ Derive the exact screen breakdown and staff-role permission matrix from existing
 
 ## Verification and Repository State
 
-- Full backend suite for Phase 5.2B: **520 tests passed** on 2026-12-07 using `manage_isolated_tests.py test --keepdb` against the existing isolated `test_medisa_db` database; runtime 96.787 seconds.
-- The focused Orders suite also passed: **12 tests passed** after the final Phase 5.2B fixes.
-- Django system checks reported no issues during the full run. Geographic import dry-run tests emitted expected read-only warnings and completed successfully.
-- The test database was preserved. No tests were run against the primary database `medisa_db`, and no production migration was applied as part of Phase 5.2B verification.
-- Existing guarded migration `addresses.0002_replace_address_line_with_district_and_street` remains intentionally unapplied pending its separate data review and approval.
-- The real frontend/backend authentication integration test (2026-12-05) verified new-customer OTP registration, session persistence after reload, and logout using the real Django backend and Vite frontend.
-- Frontend commerce integration remains pending: product/catalog/search/cart/wishlist/checkout/order pages are not yet fully connected to the implemented backend APIs. The frontend customer-address page and production same-origin deployment are also not yet implemented or verified.
+- Phase 5.2B full backend suite: **520 tests passed** on 2026-12-07 using `manage_isolated_tests.py test --keepdb` against the isolated `test_medisa_db`; runtime 96.787 seconds. The focused Orders suite also passed (**12 tests**).
+- The 50-product demo seed command was validated with `git diff --check`, Python compilation, and **232 catalog/inventory tests passed**. It was then applied successfully: 50 existing demo products reused, no new products/images/stock movements created by that run, and unrelated products left untouched.
+- Read-only seed verification found 50 MED opening stock movements across 50 SKUs, 27 primary images, and no missing/mismatched ProductPrimaryMedia registry entries. The database contained 51 products in total, including one unrelated product.
+- The seed command was committed and pushed in `bf2c609` (`feat: expand demo product seed to 50 products`). The latest inspected `main` head is `bf2c609`.
+- PR #5, which integrates the storefront/commerce work, is merged into `main` (merge commit observed before the seed commit: `995b015`). Its reported frontend lint and production build checks passed. The available evidence does not establish a complete real-browser end-to-end checkout/payment run.
+- The current API/router inspection confirms public catalog, wishlist, guest/customer cart, checkout, customer order, payment, address, and geographic endpoints plus a limited set of staff order/payment actions. A complete React administration panel and full staff management API surface are not present.
+- The real frontend/backend authentication integration test (2026-12-05) verified new-customer OTP registration, session persistence after reload, and logout through the actual Django backend and Vite frontend.
+- Existing guarded migration `addresses.0002_replace_address_line_with_district_and_street` remains unapplied to the primary database pending separate data review and explicit approval.
 - Geographic 1404 data was imported and verified; do not rerun the import during routine development.
-- Phase 5.2B changes were merged through PR #4 into `main`; confirmed merge commit: `f393c8f29a38860ad7aec2baec81e3f10edeeb0d` (`feat(commerce): complete Phase 5.2B checkout and payments`).
+- No production migration or test run against the primary database `medisa_db` is recorded here. Preserve `medisa_db` and the private `backend/.env`.
 
 ## Project Safety Rules
 
