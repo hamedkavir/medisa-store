@@ -2,6 +2,20 @@
 
 Notable project changes are recorded here in reverse chronological order.
 
+## Unreleased
+
+### Added
+- Phase 5.4B Part 1 (uncommitted, unverified at runtime): staff password sign-in at `POST /api/v1/auth/staff/login/` (CSRF-protected, session-based, generic failures); `is_staff`, `is_superuser` and effective `permissions` in `GET /api/v1/auth/me/`; the `accounts.view_sensitive_customer_data` permission; an append-only sensitive-data access audit; and PostgreSQL-backed staff sign-in quotas (5 failed attempts per phone per 15 minutes, 20 per client IP per hour), independent of OTP throttling.
+- `MEDISA_TRUSTED_PROXY_IPS` (default empty). Forwarded client addresses are used only when the immediate peer is listed; otherwise `REMOTE_ADDR` is used.
+
+### Changed
+- Seven existing staff order/payment endpoints now require active staff status plus their exact Django permission instead of the broad `is_staff` gate.
+- Frontend `AuthenticatedUser` now carries `is_staff`, `is_superuser` and `permissions`, defaulting to non-staff values where the OTP response does not supply them.
+
+### Production configuration
+- Staff sign-in quotas are kept in PostgreSQL rows (`accounts_staffloginthrottle`) with transaction-scoped locks, not in a cache and not in a new external service. This is the approved replacement for the earlier shared-cache wording in the Phase 5.4B Part 1 plan.
+- Set `MEDISA_TRUSTED_PROXY_IPS` to the reverse proxy that connects to Django, and only that proxy. Leave it empty when no proxy sits in front of Django. Staff sign-in quotas otherwise see one shared address behind a proxy.
+
 ## 2026-12-09
 
 ### Added

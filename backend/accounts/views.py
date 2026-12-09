@@ -2,6 +2,7 @@
 
 import re
 
+from django.conf import settings
 from django.contrib.auth import login, logout
 from django.core.exceptions import ValidationError
 from django.middleware.csrf import get_token
@@ -15,7 +16,9 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.client_ip import get_client_ip
 from accounts.models import PhoneOTP
+from accounts.otp_security import create_ip_fingerprint
 from accounts.otp_services import (
     record_delivery_failure,
     record_delivery_success,
@@ -33,6 +36,11 @@ from accounts.sms.exceptions import (
 )
 from accounts.sms.factory import get_sms_provider
 from accounts.sms.base import SMSResult
+from accounts.staff_throttling import (
+    StaffLoginRejected,
+    StaffThrottleHistoryCorrupt,
+    attempt_staff_login,
+)
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
@@ -53,6 +61,7 @@ class CurrentUserView(APIView):
 
     def get(self, request):
         user = request.user
+        is_staff = bool(user.is_staff and user.is_active)
         return Response(
             {
                 "id": user.pk,
@@ -60,7 +69,106 @@ class CurrentUserView(APIView):
                 "first_name": user.first_name,
                 "last_name": user.last_name,
                 "phone_verified": user.phone_verified_at is not None,
+                "is_staff": is_staff,
+                "is_superuser": bool(user.is_superuser and is_staff),
+                "permissions": sorted(user.get_all_permissions()) if is_staff else [],
             }
+        )
+
+
+class StaffLoginInputSerializer(serializers.Serializer):
+    phone_number = serializers.CharField(max_length=40)
+    password = serializers.CharField(max_length=256, allow_blank=False, trim_whitespace=False)
+
+    def validate_phone_number(self, value):
+        try:
+            return normalize_iranian_mobile(value)
+        except ValidationError:
+            raise serializers.ValidationError("Enter a valid Iranian mobile number.")
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class StaffLoginView(APIView):
+    """Password sign-in for active staff; establishes a Django session."""
+
+    permission_classes = (AllowAny,)
+
+    def post(self, request):
+        serializer = StaffLoginInputSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        client_ip = get_client_ip(request)
+        if client_ip is None:
+            return self._unprocessable_response()
+
+        try:
+            ip_fingerprint = create_ip_fingerprint(
+                ip_address=client_ip,
+                key=settings.MEDISA_IP_HMAC_KEY,
+            )
+            user = attempt_staff_login(
+                request=request._request,
+                phone_number=serializer.validated_data["phone_number"],
+                password=serializer.validated_data["password"],
+                ip_fingerprint=ip_fingerprint,
+            )
+        except StaffLoginRejected as exc:
+            response = Response(
+                {"detail": "Too many requests. Please try again later."},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+            response["Retry-After"] = str(exc.retry_after)
+            return response
+        except StaffThrottleHistoryCorrupt:
+            return self._unavailable_response()
+        except ValidationError:
+            # The serializer already normalizes the phone; this keeps a
+            # malformed value out of the quota tables if that ever changes.
+            return self._unprocessable_response()
+        except ValueError:
+            # A missing or unusable IP fingerprint key is a configuration
+            # failure, not a credential failure; never deny it as one.
+            return self._unavailable_response()
+
+        if user is None:
+            return self._invalid_response()
+
+        login(request._request, user)
+        return Response(
+            {
+                "id": user.pk,
+                "phone_number": user.phone_number,
+                "first_name": user.first_name,
+                "last_name": user.last_name,
+                "phone_verified": user.phone_verified_at is not None,
+                "is_staff": True,
+                "is_superuser": bool(user.is_superuser and user.is_staff),
+                "permissions": sorted(user.get_all_permissions()),
+                "csrfToken": get_token(request._request),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    @staticmethod
+    def _invalid_response():
+        return Response(
+            {"detail": "The phone number or password is invalid."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    @staticmethod
+    def _unprocessable_response():
+        return Response(
+            {"detail": "The request could not be processed."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    @staticmethod
+    def _unavailable_response():
+        return Response(
+            {"detail": "The authentication service is temporarily unavailable."},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
 

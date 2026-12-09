@@ -2,7 +2,7 @@
 
 from django.urls import path
 
-from accounts.views import CurrentUserView, CsrfTokenView, LogoutView, OTPRequestView, OTPVerifyView
+from accounts.views import CurrentUserView, CsrfTokenView, LogoutView, OTPRequestView, OTPVerifyView, StaffLoginView
 from addresses.views import AddressDetailView, AddressListCreateView, AddressSetDefaultView
 from config.api_views import HealthCheckView
 from locations.views import CityListView, ProvinceListView
@@ -33,6 +33,7 @@ urlpatterns = [
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/otp/request/", OTPRequestView.as_view(), name="auth-otp-request"),
     path("auth/otp/verify/", OTPVerifyView.as_view(), name="auth-otp-verify"),
+    path("auth/staff/login/", StaffLoginView.as_view(), name="auth-staff-login"),
     path("account/addresses/", AddressListCreateView.as_view(), name="account-addresses"),
     path("account/addresses/<int:pk>/", AddressDetailView.as_view(), name="account-address-detail"),
     path("account/addresses/<int:pk>/set-default/", AddressSetDefaultView.as_view(), name="account-address-set-default"),

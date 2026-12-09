@@ -6,6 +6,8 @@ MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce pro
 
 **Current status (2026-12-09):** Backend foundation, accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. A dedicated React administration panel and complete staff-management APIs remain planned. A complete real-browser end-to-end checkout/payment run is not yet established.
 
+Phase 5.4B Part 1 (staff password sign-in, staff access metadata in `/auth/me/`, the sensitive-data permission and audit foundation, and per-endpoint staff permissions) exists only as uncommitted working-tree code on a separate branch. It has not been run, tested, or migrated anywhere; see `CHANGELOG.md`.
+
 ## Architecture
 
 | Layer | Technology / status |
@@ -51,6 +53,7 @@ Authentication is session-based. The project does not use JWT or bearer-token au
 Not yet complete or not established by current verification:
 
 - Dedicated React staff administration panel and the complete staff-management API surface.
+- Phase 5.4B Part 1 staff sign-in, staff access metadata, and the sensitive-data audit foundation: code exists in the working tree, but no isolated test run, migration application, or runtime verification has happened.
 - Full real-browser end-to-end verification of the customer journey through checkout and payment outcomes.
 - Production-selected/configured online payment gateway and live SMS delivery.
 - Production same-origin deployment, shipping charges, taxes, discounts/promotions, and full fulfillment/delivery workflows.
@@ -61,7 +64,7 @@ The versioned API is under `/api/v1/`. The following endpoint groups are impleme
 
 | API group | Representative routes |
 |---|---|
-| Health and authentication | `/health/`, `/auth/csrf/`, `/auth/me/`, `/auth/logout/`, `/auth/otp/request/`, `/auth/otp/verify/` |
+| Health and authentication | `/health/`, `/auth/csrf/`, `/auth/me/`, `/auth/logout/`, `/auth/otp/request/`, `/auth/otp/verify/`, `/auth/staff/login/` (staff password sign-in; session and CSRF, no JWT) |
 | Geographic data | `/locations/provinces/`, `/locations/cities/` |
 | Customer addresses | `/account/addresses/`, `/account/addresses/{id}/`, `/account/addresses/{id}/set-default/` |
 | Public catalog | `/catalog/categories/`, `/catalog/brands/`, `/catalog/collections/`, `/catalog/products/`, `/catalog/products/{slug}/` |
@@ -217,5 +220,6 @@ Future geographic updates must follow the dry-run, review, explicit approval, an
 - Keep production and test databases separate.
 - Preserve session authentication and CSRF protections.
 - Do not introduce JWT/token authentication without a deliberate architecture review.
+- Behind a reverse proxy, set `MEDISA_TRUSTED_PROXY_IPS` to that proxy only. Forwarded client addresses are otherwise ignored, and staff sign-in quotas use `REMOTE_ADDR`.
 - Review migrations and data operations before execution.
 - Do not mark an API or workflow complete until implementation and tests verify it.

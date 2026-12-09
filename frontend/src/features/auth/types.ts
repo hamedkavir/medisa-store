@@ -4,6 +4,9 @@ export interface AuthenticatedUser {
   first_name: string
   last_name: string
   phone_verified: boolean
+  is_staff: boolean
+  is_superuser: boolean
+  permissions: string[]
 }
 
 export interface OtpRequestResponse {

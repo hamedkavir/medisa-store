@@ -157,7 +157,12 @@ Preserve the existing session/CSRF authentication foundation; do not introduce J
 
 ### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: Planned — no dedicated React admin routes or complete administration API set are present in the inspected `main` branch.**
+**Status: Partially implemented — Not Yet Verified.** The execution package is recorded and the 5.4A/5.4B design documents are approved. Phase 5.4B Part 1 exists only as uncommitted working-tree code on a separate branch: staff password sign-in, `/auth/me/` access metadata, the sensitive-data permission and audit foundation, and per-endpoint staff permissions. It has not been run, its tests have not been executed, and `accounts.0004` is applied to no database. Phases 5.4C and 5.4D are not started.
+
+Part 1 decisions explicitly approved by the user during implementation:
+
+- Staff sign-in throttling is PostgreSQL-backed (per-phone and per-IP rolling-window rows with advisory and row locks) instead of a Django `CACHES` backend. This supersedes the cache wording in the Part 1 plan; Redis or another external service is not introduced.
+- `MEDISA_TRUSTED_PROXY_IPS` defaults to an empty list, so `REMOTE_ADDR` is used unless the immediate peer is explicitly listed as a trusted proxy.
 
 The existing Django Admin and selected staff endpoints provide limited operational tools, but they do not satisfy the dedicated React administration deliverable. The current API surface does not provide complete staff workflows for catalog CRUD, inventory transfer operations, staff order search/management, customer management, review moderation, or dashboards/reports.
 
@@ -759,7 +764,7 @@ Migration `payments.0005_payment_initiation_safety` adds the initiation timestam
 
 #### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: Planned — execution package recorded; implementation not yet started/verified.**
+**Status: Partially implemented — Not Yet Verified. Phase 5.4B Part 1 code exists in the working tree on a branch; no test run, migration application, or runtime verification is recorded.**
 
 Build the dedicated staff-facing React administration interface backed by authenticated DRF administration APIs. Scope includes role-aware navigation and permissions, dashboard, catalog/product/variant/media management, categories/brands/collections/attributes, inventory and warehouse operations, order/payment workflows, customer/address lookup, review moderation, and role-scoped reporting/audit visibility where supported by approved designs. Django Admin remains a technical/support tool and does not satisfy this deliverable. Inspect existing APIs and permission rules before implementation; do not invent roles or business workflows.
 

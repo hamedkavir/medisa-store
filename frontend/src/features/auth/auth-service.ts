@@ -226,7 +226,25 @@ export async function verifyOtp(
     first_name: typeof data.first_name === 'string' ? data.first_name : '',
     last_name: typeof data.last_name === 'string' ? data.last_name : '',
     phone_verified: data.phone_verified,
+    is_staff: false,
+    is_superuser: false,
+    permissions: [],
     csrfToken: data.csrfToken,
+  }
+}
+
+function parseAccessFields(data: Record<string, unknown>): Pick<
+  AuthenticatedUser,
+  'is_staff' | 'is_superuser' | 'permissions'
+> {
+  const permissions = Array.isArray(data.permissions)
+    ? data.permissions.filter((item): item is string => typeof item === 'string')
+    : []
+  const isStaff = data.is_staff === true
+  return {
+    is_staff: isStaff,
+    is_superuser: isStaff && data.is_superuser === true,
+    permissions: isStaff ? permissions : [],
   }
 }
 
@@ -273,6 +291,7 @@ export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
     first_name: typeof data.first_name === 'string' ? data.first_name : '',
     last_name: typeof data.last_name === 'string' ? data.last_name : '',
     phone_verified: data.phone_verified,
+    ...parseAccessFields(data),
   }
 }
 

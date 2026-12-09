@@ -1,10 +1,13 @@
 import uuid
 
+from django.conf import settings
 from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import F, Q
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from accounts.phone_numbers import normalize_iranian_mobile
@@ -397,5 +400,80 @@ class User(AbstractUser):
     USERNAME_FIELD = "phone_number"
     REQUIRED_FIELDS = []
 
+    class Meta(AbstractUser.Meta):
+        permissions = [
+            ("view_sensitive_customer_data", "Can view sensitive customer data"),
+        ]
+
     def __str__(self):
         return self.phone_number
+
+
+class StaffLoginThrottle(models.Model):
+    """Rolling-window failed staff sign-in counter for one phone or client IP.
+
+    Separate from PhoneOTPThrottle: different table, lock namespace and limits.
+    Only failed credential attempts are recorded.
+    """
+
+    class Scope(models.TextChoices):
+        PHONE = "phone", "Phone"
+        IP = "ip", "Client IP fingerprint"
+
+    scope = models.CharField(max_length=8, choices=Scope.choices)
+    key = models.CharField(max_length=64)
+    event_timestamps = models.JSONField(default=list)
+    last_activity_at = models.DateTimeField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("scope", "key"), name="staff_login_throttle_uniq"),
+            models.CheckConstraint(condition=Q(scope__in=("phone", "ip")), name="staff_login_scope_check"),
+        ]
+
+
+class SensitiveDataAccessAudit(models.Model):
+    """Append-only record of one staff read of sensitive customer fields.
+
+    Stores field names only, never the values. Immutability is enforced by a
+    PostgreSQL trigger in the migration. Foreign keys use PROTECT.
+    """
+
+    class Context(models.TextChoices):
+        CUSTOMER_LOOKUP = "customer_lookup", "Customer lookup"
+        ORDER_SUPPORT = "order_support", "Order support"
+        ADDRESS_REVIEW = "address_review", "Address review"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="sensitive_data_accesses_performed",
+    )
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="sensitive_data_accesses_received",
+    )
+    context = models.CharField(max_length=32, choices=Context.choices)
+    reason = models.CharField(max_length=255)
+    accessed_fields = models.JSONField(default=list)
+    accessed_at = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        ordering = ("accessed_at", "id")
+        indexes = [
+            models.Index(fields=("customer", "accessed_at"), name="acc_sens_customer_time_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(condition=Q(context__in=("customer_lookup", "order_support", "address_review")), name="acc_sens_context_check"),
+            models.CheckConstraint(condition=~Q(reason=""), name="acc_sens_reason_nonblank"),
+        ]
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("رکورد دسترسی حساس قابل حذف نیست.")
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError("رکورد دسترسی حساس قابل ویرایش نیست.")
+        return super().save(*args, **kwargs)

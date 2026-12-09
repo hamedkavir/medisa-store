@@ -8,10 +8,11 @@ from django.http import FileResponse
 from rest_framework import generics, serializers, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.permissions import staff_permission
 from addresses.permissions import IsActiveCustomer
 from orders.models import CartItem, Order
 from orders.serializers import CheckoutSerializer, OrderSerializer
@@ -257,7 +258,7 @@ class OrderCancelView(APIView):
 
 
 class StaffOrderCancelView(APIView):
-    permission_classes = (IsAuthenticated, IsAdminUser)
+    permission_classes = (IsAuthenticated, staff_permission("orders.cancel_preparing_order"))
 
     def post(self, request, pk):
         serializer = CancelOrderSerializer(data=request.data)
@@ -295,7 +296,7 @@ class OnlinePaymentRetryView(APIView):
 
 
 class AmbiguousPaymentReconciliationView(APIView):
-    permission_classes = (IsAuthenticated, IsAdminUser)
+    permission_classes = (IsAuthenticated, staff_permission("payments.reconcile_ambiguous_payment"))
 
     def post(self, request, payment_id):
         serializer = AmbiguousPaymentReconciliationSerializer(data=request.data)
@@ -374,7 +375,7 @@ class CardTransferReviewSerializer(serializers.Serializer):
 
 
 class CardTransferReviewView(APIView):
-    permission_classes = (IsAuthenticated, IsAdminUser)
+    permission_classes = (IsAuthenticated, staff_permission("payments.review_cardtransfersubmission"))
 
     def post(self, request, pk):
         serializer = CardTransferReviewSerializer(data=request.data)
@@ -387,7 +388,7 @@ class CardTransferReviewView(APIView):
 
 
 class CardTransferReceiptView(APIView):
-    permission_classes = (IsAuthenticated, IsAdminUser)
+    permission_classes = (IsAuthenticated, staff_permission("payments.review_cardtransfersubmission"))
 
     def get(self, request, pk):
         if not request.user.has_perm("payments.review_cardtransfersubmission"):
@@ -404,7 +405,7 @@ class CardTransferReceiptView(APIView):
 
 
 class CODConfirmView(APIView):
-    permission_classes = (IsAuthenticated, IsAdminUser)
+    permission_classes = (IsAuthenticated, staff_permission("orders.confirm_cod_order"))
 
     def post(self, request, pk):
         try:
@@ -420,7 +421,7 @@ class CODCollectionSerializer(serializers.Serializer):
 
 
 class CODCollectionView(APIView):
-    permission_classes = (IsAuthenticated, IsAdminUser)
+    permission_classes = (IsAuthenticated, staff_permission("payments.record_cod_collection"))
 
     def post(self, request, pk):
         serializer = CODCollectionSerializer(data=request.data)
@@ -437,7 +438,7 @@ class CODCollectionVoidSerializer(serializers.Serializer):
 
 
 class CODCollectionVoidView(APIView):
-    permission_classes = (IsAuthenticated, IsAdminUser)
+    permission_classes = (IsAuthenticated, staff_permission("payments.void_codcollection"))
 
     def post(self, request, pk):
         serializer = CODCollectionVoidSerializer(data=request.data)
