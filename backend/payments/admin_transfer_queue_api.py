@@ -4,9 +4,6 @@ Receipt files and card-transfer evidence remain available only through the
 existing private, permission-gated receipt endpoint.
 """
 
-from django.utils.dateparse import parse_datetime
-from django.shortcuts import get_object_or_404
-
 from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
 
@@ -61,21 +58,25 @@ class AdminCardTransferQueueView(generics.ListAPIView):
                 raise ValidationError({"order_number": "شماره سفارش باید عددی باشد."})
             queryset = queryset.filter(payment__order__order_number=int(order_number))
 
+        parsed_bounds = {}
         for parameter, lookup in (
             ("created_after", "created_at__gte"),
             ("created_before", "created_at__lte"),
         ):
             raw = params.get(parameter)
             if raw:
-                value = parse_datetime(raw)
-                if value is None:
+                try:
+                    value = serializers.DateTimeField().run_validation(raw)
+                except ValidationError:
                     raise ValidationError({parameter: "تاریخ باید ISO 8601 معتبر باشد."})
+                parsed_bounds[parameter] = value
                 queryset = queryset.filter(**{lookup: value})
 
-        if params.get("created_after") and params.get("created_before"):
-            start = parse_datetime(params["created_after"])
-            end = parse_datetime(params["created_before"])
-            if start > end:
-                raise ValidationError({"created_before": "باید مساوی یا بعد از created_after باشد."})
+        if (
+            "created_after" in parsed_bounds
+            and "created_before" in parsed_bounds
+            and parsed_bounds["created_after"] > parsed_bounds["created_before"]
+        ):
+            raise ValidationError({"created_before": "باید مساوی یا بعد از created_after باشد."})
 
         return queryset.order_by("-created_at", "-pk")
