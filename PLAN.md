@@ -58,7 +58,7 @@ MEDISA (مدیسا) is a Persian-language, right-to-left (RTL) women's fashion e
 - [x] Import scope: provinces (source DivisionType 1) and independent cities (source DivisionType 5); urban areas (type 7) excluded.
 - [x] Source identifiers retained as strings in source-record tables; MEDISA uses independent primary keys.
 - [x] Read-only dry-run and validated, atomic, idempotent import commands.
-- [x] Approved 1404 release imported and verified: 31 provinces and 1,481 cities.
+- Production import status: evidence reconciliation required. The recorded read-only dry-run reported 31 provinces and 1,481 independent cities but wrote no records. A separate record claims the release was imported; verify this against repository and database evidence before marking the import complete.
 - [x] Release provenance and SHA-256 recorded; legitimate duplicate city names are supported.
 
 ### Task 10B — Customer address model
@@ -106,7 +106,7 @@ Brand direction:
 
 ## Phase 5 — Store Core and Frontend Commerce
 
-**Status: Phase 5.1–5.3 implementation is merged into `main`. Storefront commerce integration is implemented; the dedicated React administration panel remains planned.**
+**Status: Phase 5.1–5.3 implementation is merged into `main`. Phase 5.4 administration is in progress; Admin Foundation is complete and Operational Modules are next.**
 
 ### Phase 5.1 — Product Catalog
 
@@ -129,7 +129,7 @@ Brand direction:
 - [x] Online payment adapter/callback workflow, card-to-card receipt submission and review, and COD confirmation/collection workflows.
 - [x] Payment/order event history, PostgreSQL integrity guards, staff administration, and isolated service/API tests.
 
-**Current boundary:** Shipping charges, taxes, discounts/promotions, fulfillment/delivery workflows, and a production-selected/configured online payment provider remain outside this completed scope. Frontend commerce API integration also remains pending.
+**Current boundary:** Shipping charges, taxes, discounts/promotions, fulfillment/delivery workflows, and a production-selected/configured online payment provider remain outside this completed scope. Frontend commerce API integration was subsequently implemented under Phase 5.3; complete real-browser customer-journey verification remains outstanding.
 
 ### Phase 5.3 — React Storefront Commerce Integration
 
@@ -156,22 +156,16 @@ Preserve the existing session/CSRF authentication foundation; do not introduce J
 
 ### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: In progress.** The 5.4A staff identity/authentication/authorization design is approved. Phase 5.4B Parts 1–6 are implemented and merged into `main` through PR #8 (merge commit `c0bd3a0953313747bde2a884c27c990183ad9863`). The merged scope includes staff authentication and permissions, sensitive-data auditing and throttling, catalog/taxonomy, inventory/warehouse, collections/attributes, customer/order/payment read APIs, variant/media management, and the card-transfer review queue. The complete isolated backend suite passed locally after the merge (**605 tests**); Django system checks passed and `makemigrations --check --dry-run` reported no changes. The dedicated React administration panel remains not started.
+**Status: In progress.** Phase 5.4A staff identity/authentication/authorization and Phase 5.4B administration APIs are complete and merged into `main` through PR #8 (merge commit `c0bd3a0`). Phase 5.4C — Admin Foundation — is complete and merged through PR #9 (merge commit `9cbf2c9`). The next implementation stage is Phase 5.4D — Admin Operational Modules. Phase 5.4E — Admin Verification — remains planned.
 
-**Part 6 is merged into `main` through PR #8** (merge commit `c0bd3a0953313747bde2a884c27c990183ad9863`). It adds staff APIs for product variants, product/variant media upload and listing, cross-product/variant primary-image selection, and a read-only card-transfer review queue. The PR head CI passed Django system checks, migration-file check, and all **605 isolated backend tests**. After merging, the local `main` branch was updated and the full isolated backend suite was rerun successfully (**605 tests**); Django checks passed and migration drift check reported `No changes detected`. No Part 6 model or migration change was made.
-
-Part 1 implementation includes staff password sign-in, staff access metadata, the sensitive-customer-data permission and append-only audit, per-endpoint staff permissions, and PostgreSQL-backed sign-in quotas. The staff throttling implementation uses PostgreSQL rows and transaction-scoped locks; it does not add Redis or another external service. `MEDISA_TRUSTED_PROXY_IPS` defaults to empty, so forwarded client addresses are trusted only when the immediate peer is explicitly listed.
-
-The existing Django Admin and selected staff endpoints provide limited operational tools, but they do not satisfy the dedicated React administration deliverable.
+#### Phase 5.4A — Staff Architecture
+- [x] Staff authentication, session-based access, exact Django permissions, sensitive-data audit, and independent staff sign-in throttling.
+- [x] PostgreSQL-backed staff sign-in quotas and trusted-proxy handling through `MEDISA_TRUSTED_PROXY_IPS`.
 
 #### Phase 5.4B — Administration APIs
-
-- [x] Part 1 — Staff authentication, access metadata, exact permissions, sensitive-data audit, and independent staff sign-in throttling (implementation present in the feature-branch chain; verification status is recorded in the relevant commits).
-- [x] Part 2 — Category and brand administration APIs.
-- [x] Part 3 — Inventory and warehouse administration APIs.
-- [x] Part 4 — Collection, attribute, and category-attribute administration APIs.
-- [x] Part 5 — Read-only customer, address, order, and payment administration APIs; sensitive data is audited before disclosure and audit failures fail closed.
-- [x] Part 6 — Variant management, product/variant media upload and listing, primary-image selection, and read-only card-transfer review queue. Merged into `main` through PR #8 (`c0bd3a0`); CI and post-merge local verification passed, including **605 isolated backend tests**.
+- [x] Parts 1–6: staff authentication/permissions, audit/throttling, taxonomy/catalog, inventory/warehouses, collections/attributes, customer/address/order/payment read APIs, variants/media, and card-transfer review queue.
+- [x] Merged into `main` through PR #8 (`c0bd3a0`).
+- [x] Post-merge isolated backend suite: **605 tests passed**; Django checks passed; `makemigrations --check --dry-run` reported no changes.
 
 Part 6 security and domain boundaries:
 - A staff account cannot approve or reject a card-transfer receipt for an order it placed or a submission it created, including when the customer account was later promoted to staff. The guard runs before payment/order/reservation mutation.
@@ -180,31 +174,41 @@ Part 6 security and domain boundaries:
 - Image uploads use the existing catalog image validation. Media deletion is not exposed.
 - Primary-image selection is atomic and preserves the approved global rule: at most one primary image across all `ProductMedia` and `VariantMedia` records belonging to one Product. The `ProductPrimaryMedia` registry remains synchronized.
 - The card-transfer queue returns only operational queue metadata. Receipt files and private card-transfer evidence remain accessible only through the existing private, permission-gated receipt endpoint.
-- SessionAuthentication and CSRF remain unchanged. No JWT, model changes, migration, or primary-database operation is part of Part 6.
+- SessionAuthentication and CSRF remain unchanged. No JWT, model changes, migration, or primary-database operation was part of Part 6.
 
-#### Phase 5.4C — React Administration Panel
+#### Phase 5.4C — Admin Foundation
+**Status: Completed — merged through PR #9 (`9cbf2c9`).**
+- [x] Staff login route at `/admin/login` using the existing session + CSRF authentication flow.
+- [x] Protected `/admin` route with session-aware staff checks, loading/error handling, and customer/anonymous redirection.
+- [x] Separate Persian RTL administration layout, independent of the storefront layout.
+- [x] Initial admin dashboard showing the signed-in staff account's phone, role indicator, and permission count.
+- [x] Keep storefront cart state scoped to the storefront; staff authentication does not merge or overwrite guest cart identity.
+- [x] Manual browser verification: staff login/dashboard/logout, protected-route behavior after logout, customer denial from `/admin`, storefront/catalog/cart operation, and customer session persistence after refresh.
+- [x] Operator-reported frontend lint, production build, and diff checks passed.
+- [x] No backend, model, migration, database, or authentication-architecture changes in PR #9.
 
+#### Phase 5.4D — Admin Operational Modules
+**Status: Next — implementation not yet complete.**
+- [ ] Implement the administration modules using the existing Phase 5.4B APIs and approved permissions.
+- [ ] Prioritize product/catalog, categories/brands/collections, variants and media.
+- [ ] Implement warehouse and inventory operations.
+- [ ] Implement order, payment, and card-transfer review workflows.
+- [ ] Implement customer and address lookup.
+- [ ] Preserve the separate staff/storefront route and session boundaries. Do not invent roles, permissions, dashboard metrics, or business workflows.
+
+#### Phase 5.4E — Admin Verification
 **Status: Planned — not started.**
-
-- [ ] Add protected staff routes and session-aware access checks.
-- [ ] Build permission-aware navigation using the existing `/api/v1/auth/me/` metadata.
-- [ ] Implement Persian RTL administration screens for catalog/variants/media, taxonomy, inventory, orders, payments, card-transfer review, and customers.
-- [ ] Keep customer storefront authentication and routes separate from staff administration.
-
-#### Phase 5.4D — Security and Workflow Verification
-
-**Status: Planned — not started.**
-
 - [ ] Verify staff authentication, exact permission boundaries, CSRF behavior, and sensitive-data audit.
-- [ ] Verify image validation, primary-image uniqueness across product and variant media, and private receipt access.- [ ] Verify inventory, order, payment, and customer operational workflows against existing services.
+- [ ] Verify image validation, primary-image uniqueness across product and variant media, and private receipt access.
+- [ ] Verify inventory, order, payment, and customer operational workflows against existing services.
 - [ ] Run the full backend suite only through `manage_isolated_tests.py` against the isolated test database.
 - [ ] Perform real-browser integration checks against the actual backend; do not claim end-to-end completion from unit tests alone.
 
-Do not invent staff roles, permissions, dashboard metrics, or business workflows. Use existing Django permissions and approved design decisions. Django Admin may remain available as a technical/support tool, not as a substitute for the React interface.
+Django Admin may remain available as a technical/support tool, not as a substitute for the React administration interface.
 
 ## Phase 6 — Commerce and Operations
 
-**Status: Planned**
+**Status: Partially Approved — Selected design decisions only. Implementation remains unauthorized.**
 
 - [ ] Payment gateway integration.
 - [ ] Shipping and delivery workflows.
@@ -217,13 +221,13 @@ Do not invent staff roles, permissions, dashboard metrics, or business workflows
 - Phase 5.2B full backend suite: **520 tests passed** on 2026-12-07 using `manage_isolated_tests.py test --keepdb` against the isolated `test_medisa_db`; runtime 96.787 seconds. The focused Orders suite also passed (**12 tests**).
 - The 50-product demo seed command was validated with `git diff --check`, Python compilation, and **232 catalog/inventory tests passed**. It was then applied successfully: 50 existing demo products reused, no new products/images/stock movements created by that run, and unrelated products left untouched.
 - Read-only seed verification found 50 MED opening stock movements across 50 SKUs, 27 primary images, and no missing/mismatched ProductPrimaryMedia registry entries. The database contained 51 products in total, including one unrelated product.
-- The seed command was committed and pushed in `bf2c609` (`feat: expand demo product seed to 50 products`). The latest confirmed `main` head after the documentation/settings update is `4740cf4` (`test: load isolated database settings from env`), pushed to `origin/main`.
+- The seed command was committed and pushed in `bf2c609` (`feat: expand demo product seed to 50 products`). The latest confirmed `main` head is `9cbf2c9` (merge PR #9: Phase 5.4C Admin Foundation), pushed to `origin/main`.
 - PR #5, which integrates the storefront/commerce work, is merged into `main` (merge commit observed before the seed commit: `995b015`). Its reported frontend lint and production build checks passed. The available evidence does not establish a complete real-browser end-to-end checkout/payment run.
-- The current merged `main` includes the Phase 5.4B staff administration API surface for authentication/permissions, catalog/taxonomy, inventory/warehouses, collections/attributes, customer/address/order/payment read views, variants/media, and card-transfer queue. The dedicated React administration panel is not yet implemented.
+- The current merged `main` includes Phase 5.4B staff administration APIs (PR #8) and the Phase 5.4C Admin Foundation (PR #9): staff login, protected admin routing, separate Persian RTL admin layout, and an initial dashboard. Phase 5.4D Admin Operational Modules is next; Phase 5.4E verification remains planned.
 - The real frontend/backend authentication integration test (2026-12-05) verified new-customer OTP registration, session persistence after reload, and logout through the actual Django backend and Vite frontend.
 - Existing guarded migration `addresses.0002_replace_address_line_with_district_and_street` remains unapplied to the primary database pending separate data review and explicit approval.
-- Geographic 1404 data was imported and verified; do not rerun the import during routine development.
-- Post-merge local verification on `main` (2026-12-10): Django system check passed; all **605 isolated backend tests** passed using `manage_isolated_tests.py test -v 2 --keepdb`; `makemigrations --check --dry-run` reported `No changes detected`. A local-only update to `backend/config/isolated_test_settings.py` loads isolated test DB credentials from `backend/.env` while enforcing the exact database name `test_medisa_db`; this change was committed as `4740cf4` and pushed to `origin/main`. No production migration or test run against the primary database `medisa_db` is recorded here. Preserve `medisa_db` and the private `backend/.env`.
+- Geographic 1404 dataset import status requires evidence reconciliation. Do not rerun the import during routine development.
+- Post-merge backend verification on `main` after PR #8 (2026-12-10): Django system check passed; all **605 isolated backend tests** passed using `manage_isolated_tests.py test -v 2 --keepdb`; `makemigrations --check --dry-run` reported `No changes detected`. The isolated test settings enforce the exact database name `test_medisa_db`. PR #9 added the frontend Admin Foundation only; the operator reported frontend lint, production build, diff checks, and the manual browser scenarios recorded under Phase 5.4C as passing. No production migration or test run against the primary database `medisa_db` is recorded here. Preserve `medisa_db` and the private `backend/.env`.
 
 ## Project Safety Rules
 
@@ -394,7 +398,8 @@ This section records decisions consolidated from the recent project discussions 
 
 #### Search, filtering, and sorting
 
-- PostgreSQL is the version-one search/filter foundation; a separate search service such as Elasticsearch is not required for the first version.- Search covers product name, brand, and category.
+- PostgreSQL is the version-one search/filter foundation; a separate search service such as Elasticsearch is not required for the first version.
+- Search covers product name, brand, and category.
 - Filters include category, brand, price, color, material, configured filterable attributes, and optionally in-stock-only.
 - Sorting includes newest, lowest price, and highest price.
 - Persian search quality can be enhanced in a later iteration.
@@ -445,18 +450,17 @@ The implementation uses UUID identifiers for catalog entities, integer toman mon
 
 Every product must have at least one sellable variant and at least one category. Product-level and variant-level media are stored separately. A product can have multiple categories, and at most one primary image across its product-level and variant-level media.
 
-**Implementation status:** Phase 5.1 code has been implemented and is under final review. The catalog migration chain (0001–0004) remains unapplied to the primary `medisa_db` database. Implementation and test results do not authorize production migration execution.
+**Implementation status:** Phase 5.1 code has been implemented and tested. Catalog migration definitions through 0005 are present and remain unapplied to the primary `medisa_db` database. Implementation and test results do not authorize production migration execution.
 
 ### B. Store Core — explicitly unresolved decisions
 
 Do not silently choose defaults or reopen already-approved architecture. The following details remain open:
 
-1. Inventory reservation duration.
-2. Exact precedence between a variant-specific price and product-level/variant-level discounts when more than one discount could apply.
-3. Detailed validation and administration UX for allowed variant combinations (only administrator-defined combinations are sellable; the system must not auto-create every possible combination).
-4. Production media storage and delivery details beyond version-one server storage and future cloud portability.
-5. Related-product selection and management rules.
-6. Detailed technical transition guards and exceptional cases across the order/payment/fulfillment state machines.
+1. Exact precedence between a variant-specific price and product-level/variant-level discounts when more than one discount could apply.
+2. Detailed validation and administration UX for allowed variant combinations (only administrator-defined combinations are sellable; the system must not auto-create every possible combination).
+3. Production media storage and delivery details beyond version-one server storage and future cloud portability.
+4. Related-product selection and management rules.
+5. Detailed technical transition guards and exceptional cases across the order/payment/fulfillment state machines.
 
 ### C. Order invoices — approved design (design only)
 
@@ -700,7 +704,7 @@ Tasks 1–7 are recorded as completed. Do not reopen or repeat them without evid
 
 Scope: Accounts API (CSRF bootstrap, current-user/profile, logout); OTP request and verification; challenge persistence and HMAC protection; SMS provider abstraction, development console provider and Kavenegar integration; customer creation only after successful OTP verification; minimal customer profile and customer-level access; Django session cookies and CSRF; no JWT/bearer tokens; staff, superusers and inactive users excluded from customer OTP login; anti-enumeration behavior for registered/unregistered numbers.
 
-Existing OTP parameters and the distinction between request quotas and failed-code attempts are recorded in the OTP decision register. The additional limit of 10 incorrect verifications per phone in a rolling hour is **Approved — Design Only**; inspect implementation and tests before claiming it is implemented.
+Existing OTP parameters and the distinction between request quotas and failed-code attempts are recorded in the OTP decision register. OTP request quotas and verification IP quotas are separate scopes, as specified in the OTP decision register. The proposed limit of 10 failed verifications per phone number per rolling hour was explicitly rejected and is not an approved rule. Do not introduce a separate per-phone failed-verification quota. Inspect implementation and tests before claiming it is implemented.
 
 Do not ask again about already-approved OTP parameters or change the authentication architecture without separately authorized scope.
 
@@ -722,11 +726,11 @@ Scope: React + TypeScript + Vite; MEDISA design tokens and responsive foundation
 
 Brand decisions: tagline «استایل تو، امضای تو»; women’s audience; palette #272727, #F4EFE8, #D6A6A6, #A9B7A1, #FFFFFF; Persian/RTL; modern, scalable catalog and cost-conscious implementation.
 
-**Remaining/unverified:** customer address page and production same-origin deployment are not recorded as complete. Existing Home, Catalog, Search, Product, Cart, Wishlist, Checkout and Account page UIs do not mean their real commerce APIs exist or are integrated.
+**Remaining/unverified:** A dedicated customer account address-management page and production same-origin deployment are not recorded as complete. Home, Catalog, Search, Product, Cart, Wishlist, Checkout, order, and related storefront integrations are recorded under Phase 5.3. Complete real-browser end-to-end acceptance remains outstanding.
 
 ### Phase 5 — Store Core
 
-**Status: Backend Store Core implemented through Phase 5.2B and merged into `main`; frontend integration and React administration execution packages remain planned.**
+**Status: Backend Store Core (Phase 5.1–5.2B) and React Storefront Commerce Integration (Phase 5.3) are implemented and merged into `main`. Phase 5.4 administration is in progress; Admin Foundation is complete and Operational Modules are next.**
 
 The approved design is detailed in “Consolidated Decision Register — Recent MEDISA Design Discussions”, sections A, B and F. It includes:
 - Multi-brand retail model; scarves as the core category, with hats, bags and accessories.
@@ -786,26 +790,29 @@ Migration `payments.0005_payment_initiation_safety` adds the initiation timestam
 
 #### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: Backend administration API work is implemented through Phase 5.4B Part 5 on the sequential feature-branch chain; Part 5 has passed review and isolated-suite verification. The dedicated React administration panel remains planned. Parts 1–6 have been integrated into `main` through PR #8; the dedicated React administration panel remains planned.**
+**Status: In progress — Phase 5.4A and 5.4B are complete; Phase 5.4C Admin Foundation is complete; Phase 5.4D is next.**
 
-The staff-facing administration deliverable is being built as bounded backend/API and frontend work packages. Django Admin remains a technical/support tool and does not satisfy the dedicated React administration-panel deliverable.
+##### Phase 5.4A — Staff Architecture
+- **Completed:** staff authentication, exact permissions, sensitive-data audit, and independent staff sign-in throttling.
+- Staff sign-in quotas use PostgreSQL rows and transaction-scoped locks. Forwarded client IPs are trusted only when the immediate peer is explicitly listed in `MEDISA_TRUSTED_PROXY_IPS`, which defaults to empty.
 
-##### Phase 5.4B — Staff Administration APIs
-- [x] Parts 1–4 — Earlier staff-authentication, permission/audit, and administration API work packages are included in the Part 4 base branch. Their detailed scope is recorded in their respective branch history.
-- [x] Part 5 — Customer, address, order, and payment administration APIs:
-  - GET-only customer list/detail and customer address/order views.
-  - GET-only order list/detail, items, and event history.
-  - GET-only payment list/detail and event history.
-  - Active-staff checks plus exact Django model permissions on every endpoint.
-  - Sensitive customer/address fields are returned only after the required permission checks and durable successful audit; audit failure fails closed.
-  - No mutation, deletion, status changes, refunds, or payment actions are introduced by Part 5.
-  - Sensitive credentials, OTP/digest/key material, idempotency keys, gateway references, redirect URLs, and private payment evidence are excluded from these serializers.
-- **Verification:** the full isolated backend suite passed **604 tests** after the address-audit correction, using `manage_isolated_tests.py` with `--keepdb`. No model or migration files were changed in Part 5. No production migration or primary-database operation was performed.
-- **Review/integration:** code review found no blocking issue. Part 5 is ready for independent integration review on `phase-5-4b-part5-customer-order-payment-admin-api`, based on `phase-5-4b-part4-collections-attributes-admin-api`. It remains unmerged pending the integration decision.
+##### Phase 5.4B — Administration APIs
+- **Completed and merged through PR #8 (`c0bd3a0`):** Parts 1–6 covering staff authentication/permissions, audit/throttling, catalog/taxonomy, inventory/warehouses, collections/attributes, customer/address/order/payment read APIs, variants/media, and card-transfer review queue.
+- **Verification:** 605 isolated backend tests passed after merge; Django checks passed; migration drift check reported no changes.
+- Preserve the Part 6 security boundaries and the approved global one-primary-image-per-product rule documented in the implementation section above.
 
-##### Remaining Phase 5.4 scope
+##### Phase 5.4C — Admin Foundation
+- **Completed and merged through PR #9 (`9cbf2c9`):** staff login, protected admin route, separate Persian RTL admin layout, and initial dashboard.
+- **Verification:** operator-reported frontend lint/build/diff checks and manual browser checks passed. PR #9 made no backend, model, migration, database, or authentication-architecture changes.
 
-Build the dedicated staff-facing React administration interface backed by the approved administration APIs. Scope includes role-aware navigation and permissions, dashboard, catalog/product/variant/media management, categories/brands/collections/attributes, inventory and warehouse operations, order/payment workflows, customer/address lookup, review moderation, and role-scoped reporting/audit visibility where supported by approved designs. Do not invent roles or business workflows.
+##### Phase 5.4D — Admin Operational Modules
+- **Next:** implement product/catalog, taxonomy, variants/media, warehouse/inventory, order/payment/card-transfer, and customer/address administration using the existing APIs and approved permissions.
+- Do not invent roles, permissions, dashboard metrics, or business workflows.
+
+##### Phase 5.4E — Admin Verification
+- **Planned:** verify access/security boundaries and operational workflows with isolated backend tests and real-browser integration checks.
+
+Django Admin remains a technical/support tool and does not replace the dedicated React administration interface.
 
 ### Phase 6 — Commerce and Operations
 
