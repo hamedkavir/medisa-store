@@ -269,7 +269,14 @@ class AdminCategoryBrandAPITests(TestCase):
 
     def test_category_and_brand_delete_are_not_allowed(self):
         brand = Brand.objects.create(name="زارا", slug="zara-delete-check")
-        for codename in ("change_category", "delete_category", "change_brand", "delete_brand"):
+        for codename in (
+            "change_category",
+            "delete_category",
+            "view_category",
+            "change_brand",
+            "delete_brand",
+            "view_brand",
+        ):
             self.grant(self.staff, codename)
         self.authenticate(self.staff)
 
