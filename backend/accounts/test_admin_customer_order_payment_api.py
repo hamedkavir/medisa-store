@@ -110,6 +110,25 @@ class CustomerOrderPaymentAdminAPITests(TestCase):
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["id"], address.pk)
         self.assertEqual(SensitiveDataAccessAudit.objects.count(), 1)
+        audit = SensitiveDataAccessAudit.objects.get()
+        self.assertEqual(
+            audit.accessed_fields,
+            [
+                "title",
+                "recipient_first_name",
+                "recipient_last_name",
+                "recipient_phone",
+                "province_name",
+                "city_name",
+                "postal_code",
+                "district",
+                "street",
+                "plaque",
+                "unit",
+                "alley",
+                "additional_info",
+            ],
+        )
         self.assertEqual(self.client.post(url, {}, format="json").status_code, 405)
 
     def test_audit_storage_failure_never_returns_sensitive_customer_data(self):
