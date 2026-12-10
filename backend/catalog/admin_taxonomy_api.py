@@ -38,7 +38,8 @@ class CollectionSerializer(serializers.ModelSerializer):
 class CollectionWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Collection
-        fields = ("name", "slug", "description", "is_active")
+        fields = ("id", "name", "slug", "description", "is_active", "created_at", "updated_at")
+        read_only_fields = ("id", "created_at", "updated_at")
 
 
 class CollectionListCreateView(generics.ListCreateAPIView):
@@ -132,6 +133,10 @@ class CollectionProductsView(generics.ListCreateAPIView):
         serializer.save(collection=self.get_collection())
 
 
+class PositionUpdateSerializer(serializers.Serializer):
+    position = serializers.IntegerField(min_value=0)
+
+
 class CollectionProductDetailView(APIView):
     def get_permissions(self):
         codename = "change_productcollection" if self.request.method == "PATCH" else "delete_productcollection"
@@ -146,8 +151,7 @@ class CollectionProductDetailView(APIView):
 
     def patch(self, request, pk, product_id):
         link = self.get_link()
-        serializer = serializers.Serializer(data=request.data)
-        serializer.fields["position"] = serializers.IntegerField(min_value=0)
+        serializer = PositionUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         link.position = serializer.validated_data["position"]
         link.save(update_fields=("position",))
@@ -168,7 +172,8 @@ class AttributeReadSerializer(serializers.ModelSerializer):
 class AttributeWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Attribute
-        fields = ("name", "slug", "data_type", "scope", "is_filterable", "is_displayable")
+        fields = ("id", "name", "slug", "data_type", "scope", "is_filterable", "is_displayable")
+        read_only_fields = ("id",)
 
     def validate(self, attrs):
         if self.instance is not None:
@@ -367,6 +372,16 @@ def _ensure_category_attribute_can_be_detached(category, attribute):
             })
 
 
+class CategoryAttributeUpdateSerializer(serializers.Serializer):
+    is_required = serializers.BooleanField(required=False)
+    position = serializers.IntegerField(min_value=0, required=False)
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError("حداقل یک فیلد برای تغییر لازم است.")
+        return attrs
+
+
 class CategoryAttributeDetailView(APIView):
     def get_permissions(self):
         return _permission("change_categoryattribute" if self.request.method == "PATCH" else "delete_categoryattribute")
@@ -380,9 +395,7 @@ class CategoryAttributeDetailView(APIView):
 
     def patch(self, request, category_id, attribute_id):
         link = self.get_link()
-        serializer = serializers.Serializer(data=request.data)
-        serializer.fields["is_required"] = serializers.BooleanField(required=False)
-        serializer.fields["position"] = serializers.IntegerField(min_value=0, required=False)
+        serializer = CategoryAttributeUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         for field, value in serializer.validated_data.items():
             setattr(link, field, value)
