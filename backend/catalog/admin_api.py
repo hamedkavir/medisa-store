@@ -12,7 +12,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import staff_permission
-from catalog.models import (\n    Attribute, Brand, Category, CategoryAttribute, Product, ProductAttributeValue,\n    ProductVariant, VariantAttributeValue, create_product,\n)
+from catalog.models import (
+    Attribute, Brand, Category, CategoryAttribute, Product, ProductAttributeValue,
+    ProductVariant, VariantAttributeValue, create_product,
+)
 
 
 class FirstVariantWriteSerializer(serializers.ModelSerializer):
