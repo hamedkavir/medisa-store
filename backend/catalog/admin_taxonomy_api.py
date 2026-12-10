@@ -108,6 +108,9 @@ class CollectionProductCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError("این محصول قبلاً به مجموعه اضافه شده است.")
         return product
 
+    def create(self, validated_data):
+        return ProductCollection.objects.create(**validated_data)
+
 
 class CollectionProductsView(generics.ListCreateAPIView):
     def get_permissions(self):
@@ -298,11 +301,14 @@ class CategoryAttributeCreateSerializer(serializers.Serializer):
     is_required = serializers.BooleanField(required=False, default=False)
     position = serializers.IntegerField(min_value=0, required=False, default=0)
 
-    def validate_attribute(self, attribute):
+    def validate_attribute_id(self, attribute):
         category = self.context["category"]
         if CategoryAttribute.objects.filter(category=category, attribute=attribute).exists():
             raise serializers.ValidationError("این ویژگی قبلاً به دسته‌بندی متصل شده است.")
         return attribute
+
+    def create(self, validated_data):
+        return CategoryAttribute.objects.create(**validated_data)
 
 
 class CategoryAttributeListCreateView(generics.ListCreateAPIView):
