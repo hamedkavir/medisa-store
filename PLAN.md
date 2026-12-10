@@ -1,6 +1,6 @@
 # MEDISA — Project Plan
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 ## Project Overview
 
@@ -159,7 +159,7 @@ Preserve the existing session/CSRF authentication foundation; do not introduce J
 
 **Status: In progress.** The 5.4A staff identity/authentication/authorization design is approved. Phase 5.4B Parts 1–5 are implemented on the sequential administration feature-branch chain; Part 5 was integrated into the Part 4 base branch through PR #6 (squash commit `c3454b1`) and its full isolated backend suite passed (**604 tests**) after the address-audit correction. Part 6 is implemented and its focused test plus the full isolated backend suite have passed (**605 tests**). The Part 6 branch remains in PR #7 and is not yet merged into `main`.
 
-**Part 6 implementation and isolated verification are complete** on `phase-5-4b-part6-variants-media-transfer-queue`. It adds staff APIs for product variants, product/variant media upload and listing, cross-product/variant primary-image selection, and a read-only card-transfer review queue. The focused regression test and full isolated backend suite passed locally: **605 tests passed** using `manage_isolated_tests.py test -v 2 --keepdb`. No GitHub Actions run was found for the PR head commit; CI status is therefore unavailable, not passed. No model or migration change was made for Part 6.
+**Part 6 implementation and isolated verification are complete** on `phase-5-4b-part6-variants-media-transfer-queue`. It adds staff APIs for product variants, product/variant media upload and listing, cross-product/variant primary-image selection, and a read-only card-transfer review queue. The focused regression test and full isolated backend suite passed locally (**605 tests**) using `manage_isolated_tests.py test -v 2 --keepdb`. GitHub Actions also passed on PR head commit `5a9eef7b26937ca0954fc66a02cbea2917035131`: Django system checks, migration-file check (`No changes detected`), and all **605 isolated backend tests** (58.315 seconds). Both the `push` and `pull_request` workflow runs succeeded. No model or migration change was made for Part 6.
 
 Part 1 implementation includes staff password sign-in, staff access metadata, the sensitive-customer-data permission and append-only audit, per-endpoint staff permissions, and PostgreSQL-backed sign-in quotas. The staff throttling implementation uses PostgreSQL rows and transaction-scoped locks; it does not add Redis or another external service. `MEDISA_TRUSTED_PROXY_IPS` defaults to empty, so forwarded client addresses are trusted only when the immediate peer is explicitly listed.
 
@@ -172,7 +172,7 @@ The existing Django Admin and selected staff endpoints provide limited operation
 - [x] Part 3 — Inventory and warehouse administration APIs.
 - [x] Part 4 — Collection, attribute, and category-attribute administration APIs.
 - [x] Part 5 — Read-only customer, address, order, and payment administration APIs; sensitive data is audited before disclosure and audit failures fail closed.
-- [x] Part 6 — Variant management, product/variant media upload and listing, primary-image selection, and read-only card-transfer review queue. Focused regression test and full isolated backend suite passed locally (**605 tests**); GitHub Actions status for the PR head is unavailable.
+- [x] Part 6 — Variant management, product/variant media upload and listing, primary-image selection, and read-only card-transfer review queue. Focused regression test and full isolated backend suite passed locally (**605 tests**); GitHub Actions passed for both `push` and `pull_request` on PR head `5a9eef7` (Django checks, migration check, and **605 isolated backend tests**).
 
 Part 6 security and domain boundaries:
 - A staff account cannot approve or reject a card-transfer receipt for an order it placed or a submission it created, including when the customer account was later promoted to staff. The guard runs before payment/order/reservation mutation.
