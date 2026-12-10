@@ -186,7 +186,7 @@ class AdminVariantMediaAPITests(TestCase):
 
     def test_primary_selection_requires_both_media_change_permissions(self):
         media = ProductMedia.objects.create(
-            product=self.product, image="catalog/products/existing.png"
+            product=self.product, image=png_upload("existing.png")
         )
         self.grant("change_productmedia")
         self.auth(self.staff)
