@@ -789,3 +789,176 @@ class AdminProductAPITests(TestCase):
             response.data["results"][0]["slug"],
             "inactive-product",
         )
+
+
+    def test_product_create_rejects_duplicate_sku_case_insensitively(self):
+        create_product(
+            product_data={
+                "name": "مانتو اصلی",
+                "slug": "existing-sku-product",
+                "base_price_toman": 400000,
+            },
+            categories=[self.category],
+            first_variant_data={"sku": "MANTOU-DUP"},
+        )
+        self.grant(self.staff, "add_product")
+        self.authenticate(self.staff)
+
+        response = self.client.post(
+            "/api/v1/admin/catalog/products/",
+            self.product_payload(
+                slug="duplicate-sku-product",
+                first_variant={"sku": "mantou-dup"},
+            ),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Product.objects.filter(slug="duplicate-sku-product").exists())
+        self.assertEqual(
+            ProductCategory.objects.filter(product__slug="duplicate-sku-product").count(),
+            0,
+        )
+
+    def test_product_create_rejects_inactive_and_unknown_category(self):
+        inactive_category = Category.objects.create(
+            name="کفش", slug="inactive-shoes", is_active=False
+        )
+        self.grant(self.staff, "add_product")
+        self.authenticate(self.staff)
+
+        for label, category_id, slug in (
+            ("inactive", str(inactive_category.pk), "inactive-category-product"),
+            ("unknown", str(uuid.uuid4()), "unknown-category-product"),
+        ):
+            with self.subTest(label):
+                response = self.client.post(
+                    "/api/v1/admin/catalog/products/",
+                    self.product_payload(
+                        slug=slug,
+                        categories=[category_id],
+                        first_variant={"sku": f"SKU-{slug}"},
+                    ),
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 400)
+                self.assertFalse(Product.objects.filter(slug=slug).exists())
+
+    def test_product_patch_rejects_inactive_brand_and_keeps_existing_brand(self):
+        brand = Brand.objects.create(name="زارا", slug="zara-product-brand")
+        product, _ = create_product(
+            product_data={
+                "name": "مانتو زارا",
+                "slug": "brand-patch-product",
+                "brand": brand,
+                "base_price_toman": 500000,
+            },
+            categories=[self.category],
+            first_variant_data={"sku": "BRAND-PATCH"},
+        )
+        brand.is_active = False
+        brand.save(update_fields=("is_active", "updated_at"))
+        self.grant(self.staff, "change_product")
+        self.authenticate(self.staff)
+
+        response = self.client.patch(
+            f"/api/v1/admin/catalog/products/{product.pk}/",
+            {"brand": str(brand.pk)},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        product.refresh_from_db()
+        self.assertEqual(product.brand_id, brand.pk)
+
+        response = self.client.patch(
+            f"/api/v1/admin/catalog/products/{product.pk}/",
+            {"name": "مانتو زارا ویرایش‌شده"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        product.refresh_from_db()
+        self.assertEqual(product.name, "مانتو زارا ویرایش‌شده")
+        self.assertEqual(product.brand_id, brand.pk)
+
+    def test_product_patch_rejects_empty_categories_and_keeps_existing_categories(self):
+        other = Category.objects.create(name="روسری", slug="headscarf-patch")
+        product, _ = create_product(
+            product_data={
+                "name": "مانتو",
+                "slug": "empty-categories-product",
+                "base_price_toman": 400000,
+            },
+            categories=[self.category, other],
+            first_variant_data={"sku": "EMPTY-CATEGORIES"},
+        )
+        self.grant(self.staff, "change_product")
+        self.authenticate(self.staff)
+
+        response = self.client.patch(
+            f"/api/v1/admin/catalog/products/{product.pk}/",
+            {"categories": []},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            set(product.categories.values_list("pk", flat=True)),
+            {self.category.pk, other.pk},
+        )
+
+    def test_product_patch_rejects_first_variant_and_creates_no_variant(self):
+        product, _ = create_product(
+            product_data={
+                "name": "مانتو",
+                "slug": "first-variant-patch-product",
+                "base_price_toman": 400000,
+            },
+            categories=[self.category],
+            first_variant_data={"sku": "FIRST-VARIANT-PATCH"},
+        )
+        self.grant(self.staff, "change_product")
+        self.authenticate(self.staff)
+
+        response = self.client.patch(
+            f"/api/v1/admin/catalog/products/{product.pk}/",
+            {"first_variant": {"sku": "EXTRA-VARIANT", "name": "اضافه"}},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(product.variants.count(), 1)
+        self.assertFalse(ProductVariant.objects.filter(sku="EXTRA-VARIANT").exists())
+
+    def test_product_list_rejects_invalid_boolean_filters(self):
+        self.grant(self.staff, "view_product")
+        self.authenticate(self.staff)
+
+        for query in ("is_active=maybe", "is_published=1"):
+            with self.subTest(query):
+                response = self.client.get(f"/api/v1/admin/catalog/products/?{query}")
+                self.assertEqual(response.status_code, 400)
+
+        response = self.client.get("/api/v1/admin/catalog/products/?is_active=TRUE")
+        self.assertEqual(response.status_code, 200)
+
+    def test_product_delete_is_not_allowed_even_with_change_and_delete_permissions(self):
+        product, _ = create_product(
+            product_data={
+                "name": "مانتو",
+                "slug": "delete-not-allowed-product",
+                "base_price_toman": 400000,
+            },
+            categories=[self.category],
+            first_variant_data={"sku": "DELETE-NOT-ALLOWED"},
+        )
+        self.grant(self.staff, "change_product")
+        self.grant(self.staff, "delete_product")
+        self.authenticate(self.staff)
+
+        response = self.client.delete(f"/api/v1/admin/catalog/products/{product.pk}/")
+
+        self.assertEqual(response.status_code, 405)
+        product.refresh_from_db()
+        self.assertTrue(product.is_active)

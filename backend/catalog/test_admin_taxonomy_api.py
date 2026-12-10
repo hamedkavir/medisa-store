@@ -246,3 +246,52 @@ class AdminCategoryBrandAPITests(TestCase):
         self.assertEqual(response.status_code, 403)
         brand.refresh_from_db()
         self.assertTrue(brand.is_active)
+
+
+    def test_category_patch_rejects_multi_level_parent_cycle(self):
+        grandchild = Category.objects.create(
+            name="مانتو بلند", slug="long-mantou", parent=self.child
+        )
+        self.grant(self.staff, "change_category")
+        self.authenticate(self.staff)
+
+        response = self.client.patch(
+            f"/api/v1/admin/catalog/categories/{self.parent.pk}/",
+            {"parent": str(grandchild.pk)},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.parent.refresh_from_db()
+        self.assertIsNone(self.parent.parent_id)
+        grandchild.refresh_from_db()
+        self.assertEqual(grandchild.parent_id, self.child.pk)
+
+    def test_category_and_brand_delete_are_not_allowed(self):
+        brand = Brand.objects.create(name="زارا", slug="zara-delete-check")
+        for codename in ("change_category", "delete_category", "change_brand", "delete_brand"):
+            self.grant(self.staff, codename)
+        self.authenticate(self.staff)
+
+        for url, record in (
+            (f"/api/v1/admin/catalog/categories/{self.child.pk}/", self.child),
+            (f"/api/v1/admin/catalog/brands/{brand.pk}/", brand),
+        ):
+            with self.subTest(url):
+                response = self.client.delete(url)
+                self.assertEqual(response.status_code, 405)
+                record.refresh_from_db()
+                self.assertTrue(record.is_active)
+
+    def test_category_and_brand_list_reject_invalid_boolean_filters(self):
+        self.grant(self.staff, "view_category")
+        self.grant(self.staff, "view_brand")
+        self.authenticate(self.staff)
+
+        for url in (
+            "/api/v1/admin/catalog/categories/?is_active=maybe",
+            "/api/v1/admin/catalog/brands/?is_active=1",
+        ):
+            with self.subTest(url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 400)
