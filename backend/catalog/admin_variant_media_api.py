@@ -29,9 +29,21 @@ def _raise_model_validation(exc):
 
 
 class AdminVariantWriteSerializer(serializers.ModelSerializer):
+    product_id = serializers.UUIDField(read_only=True)
+    product_name = serializers.CharField(source="product.name", read_only=True)
+    effective_price_toman = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = ProductVariant
-        fields = ("sku", "name", "price_override_toman")
+        fields = (
+            "id", "product_id", "product_name", "sku", "name",
+            "price_override_toman", "effective_price_toman", "is_active",
+            "created_at", "updated_at",
+        )
+        read_only_fields = (
+            "id", "product_id", "product_name", "effective_price_toman",
+            "is_active", "created_at", "updated_at",
+        )
 
     def validate_sku(self, value):
         queryset = ProductVariant.objects.filter(sku__iexact=value)
