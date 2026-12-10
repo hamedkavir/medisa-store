@@ -6,7 +6,20 @@ from accounts.views import CurrentUserView, CsrfTokenView, LogoutView, OTPReques
 from addresses.views import AddressDetailView, AddressListCreateView, AddressSetDefaultView
 from config.api_views import HealthCheckView
 from locations.views import CityListView, ProvinceListView
-from catalog.public_api import PublicBrandList, PublicCategoryList, PublicCollectionList, PublicProductDetail, PublicProductList
+from catalog.public_api import PublicBrandList, PublicCategoryList, PublicCollectionList, PublicProductDetail, PublicProductList\nfrom catalog.admin_taxonomy_api import (
+    AttributeDetailView,
+    AttributeListCreateView,
+    AttributeOptionDeactivateView,
+    AttributeOptionDetailView,
+    AttributeOptionListCreateView,
+    CategoryAttributeDetailView,
+    CategoryAttributeListCreateView,
+    CollectionDeactivateView,
+    CollectionDetailView,
+    CollectionListCreateView,
+    CollectionProductDetailView,
+    CollectionProductsView,
+)
 from wishlists.views import WishlistItemDeleteView, WishlistMergeView, WishlistView
 from catalog.admin_api import (
     AdminBrandDeactivateView,
@@ -130,6 +143,20 @@ urlpatterns = [
         AdminBrandDeactivateView.as_view(),
         name="admin-brand-deactivate",
     ),
+
+    path("admin/catalog/collections/", CollectionListCreateView.as_view(), name="admin-collection-list"),
+    path("admin/catalog/collections/<uuid:pk>/", CollectionDetailView.as_view(), name="admin-collection-detail"),
+    path("admin/catalog/collections/<uuid:pk>/deactivate/", CollectionDeactivateView.as_view(), name="admin-collection-deactivate"),
+    path("admin/catalog/collections/<uuid:pk>/products/", CollectionProductsView.as_view(), name="admin-collection-products"),
+    path("admin/catalog/collections/<uuid:pk>/products/<uuid:product_id>/", CollectionProductDetailView.as_view(), name="admin-collection-product-detail"),
+    path("admin/catalog/attributes/", AttributeListCreateView.as_view(), name="admin-attribute-list"),
+    path("admin/catalog/attributes/<uuid:pk>/", AttributeDetailView.as_view(), name="admin-attribute-detail"),
+    path("admin/catalog/attributes/<uuid:pk>/options/", AttributeOptionListCreateView.as_view(), name="admin-attribute-options"),
+    path("admin/catalog/attributes/<uuid:pk>/options/<uuid:option_id>/", AttributeOptionDetailView.as_view(), name="admin-attribute-option-detail"),
+    path("admin/catalog/attributes/<uuid:pk>/options/<uuid:option_id>/deactivate/", AttributeOptionDeactivateView.as_view(), name="admin-attribute-option-deactivate"),
+    path("admin/catalog/categories/<uuid:category_id>/attributes/", CategoryAttributeListCreateView.as_view(), name="admin-category-attributes"),
+    path("admin/catalog/categories/<uuid:category_id>/attributes/<uuid:attribute_id>/", CategoryAttributeDetailView.as_view(), name="admin-category-attribute-detail"),
+
     path("admin/inventory/warehouses/", WarehouseListCreateView.as_view(), name="admin-warehouse-list"),
     path("admin/inventory/warehouses/<uuid:pk>/", WarehouseDetailView.as_view(), name="admin-warehouse-detail"),
     path("admin/inventory/balances/", InventoryBalanceListView.as_view(), name="admin-inventory-balances"),
