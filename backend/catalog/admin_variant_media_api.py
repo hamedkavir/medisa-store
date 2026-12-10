@@ -1,7 +1,7 @@
 """Staff APIs for product variants and catalog media."""
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 
@@ -44,15 +44,24 @@ class AdminVariantWriteSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         product = self.context["product"]
         try:
-            instance = ProductVariant(product=product, **validated_data)
-            instance.full_clean()
-            instance.save()
+            with transaction.atomic():
+                instance = ProductVariant(product=product, **validated_data)
+                instance.full_clean()
+                instance.save()
         except DjangoValidationError as exc:
             _raise_model_validation(exc)
+        except IntegrityError as exc:
+            raise ValidationError({"sku": "این SKU قبلاً ثبت شده است."}) from exc
         return instance
 
+
+class AdminVariantUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductVariant
+        # SKU is immutable after creation; product ownership is never writable.
+        fields = ("name", "price_override_toman")
+
     def update(self, instance, validated_data):
-        # Product ownership is fixed; only descriptive and price fields are writable.
         for field, value in validated_data.items():
             setattr(instance, field, value)
         try:
@@ -126,7 +135,7 @@ class AdminProductVariantDetailView(generics.RetrieveUpdateAPIView):
         return [staff_permission(codename)()]
 
     def get_serializer_class(self):
-        return AdminVariantWriteSerializer if self.request.method == "PATCH" else AdminVariantReadSerializer
+        return AdminVariantUpdateSerializer if self.request.method == "PATCH" else AdminVariantReadSerializer
 
 
 class AdminProductVariantDeactivateView(APIView):
