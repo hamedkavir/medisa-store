@@ -76,8 +76,10 @@ class AdminPaymentListView(generics.ListAPIView):
             queryset = queryset.filter(order__order_number=int(order_number))
         order_id = self.request.query_params.get("order_id")
         if order_id:
-            if not Order.objects.filter(pk=order_id).exists():
-                return queryset.none()
+            try:
+                order_id = serializers.UUIDField().run_validation(order_id)
+            except ValidationError:
+                raise ValidationError({"order_id": "شناسه سفارش نامعتبر است."})
             queryset = queryset.filter(order_id=order_id)
         return queryset.order_by("-created_at", "attempt_number")
 
