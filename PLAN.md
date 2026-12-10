@@ -97,7 +97,6 @@ MEDISA (مدیسا) is a Persian-language, right-to-left (RTL) women's fashion e
 - [x] Integrate same-origin Django session cookies and CSRF bootstrap.
 - [x] Add frontend environment/configuration and development workflow without introducing unnecessary CORS or token auth.
 - [x] Real Django + Vite integration test verified on 2026-12-05: new-customer OTP registration, session persistence after reload, and logout through the Vite development proxy; no mock/fetch stub.
-
 Brand direction:
 - Tagline: «استایل تو، امضای تو»
 - Audience: women
@@ -157,9 +156,9 @@ Preserve the existing session/CSRF authentication foundation; do not introduce J
 
 ### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: In progress.** The 5.4A staff identity/authentication/authorization design is approved. Phase 5.4B Parts 1–5 are implemented on the sequential administration feature-branch chain; Part 5 was integrated into the Part 4 base branch through PR #6 (squash commit `c3454b1`) and its full isolated backend suite passed (**604 tests**) after the address-audit correction. Part 6 is implemented and its focused test plus the full isolated backend suite have passed (**605 tests**). The Part 6 branch remains in PR #7 and is not yet merged into `main`.
+**Status: In progress.** The 5.4A staff identity/authentication/authorization design is approved. Phase 5.4B Parts 1–6 are implemented and merged into `main` through PR #8 (merge commit `c0bd3a0953313747bde2a884c27c990183ad9863`). The merged scope includes staff authentication and permissions, sensitive-data auditing and throttling, catalog/taxonomy, inventory/warehouse, collections/attributes, customer/order/payment read APIs, variant/media management, and the card-transfer review queue. The complete isolated backend suite passed locally after the merge (**605 tests**); Django system checks passed and `makemigrations --check --dry-run` reported no changes. The dedicated React administration panel remains not started.
 
-**Part 6 implementation and isolated verification are complete** on `phase-5-4b-part6-variants-media-transfer-queue`. It adds staff APIs for product variants, product/variant media upload and listing, cross-product/variant primary-image selection, and a read-only card-transfer review queue. The focused regression test and full isolated backend suite passed locally (**605 tests**) using `manage_isolated_tests.py test -v 2 --keepdb`. GitHub Actions also passed on PR head commit `5a9eef7b26937ca0954fc66a02cbea2917035131`: Django system checks, migration-file check (`No changes detected`), and all **605 isolated backend tests** (58.315 seconds). Both the `push` and `pull_request` workflow runs succeeded. No model or migration change was made for Part 6.
+**Part 6 is merged into `main` through PR #8** (merge commit `c0bd3a0953313747bde2a884c27c990183ad9863`). It adds staff APIs for product variants, product/variant media upload and listing, cross-product/variant primary-image selection, and a read-only card-transfer review queue. The PR head CI passed Django system checks, migration-file check, and all **605 isolated backend tests**. After merging, the local `main` branch was updated and the full isolated backend suite was rerun successfully (**605 tests**); Django checks passed and migration drift check reported `No changes detected`. No Part 6 model or migration change was made.
 
 Part 1 implementation includes staff password sign-in, staff access metadata, the sensitive-customer-data permission and append-only audit, per-endpoint staff permissions, and PostgreSQL-backed sign-in quotas. The staff throttling implementation uses PostgreSQL rows and transaction-scoped locks; it does not add Redis or another external service. `MEDISA_TRUSTED_PROXY_IPS` defaults to empty, so forwarded client addresses are trusted only when the immediate peer is explicitly listed.
 
@@ -172,7 +171,7 @@ The existing Django Admin and selected staff endpoints provide limited operation
 - [x] Part 3 — Inventory and warehouse administration APIs.
 - [x] Part 4 — Collection, attribute, and category-attribute administration APIs.
 - [x] Part 5 — Read-only customer, address, order, and payment administration APIs; sensitive data is audited before disclosure and audit failures fail closed.
-- [x] Part 6 — Variant management, product/variant media upload and listing, primary-image selection, and read-only card-transfer review queue. Focused regression test and full isolated backend suite passed locally (**605 tests**); GitHub Actions passed for both `push` and `pull_request` on PR head `5a9eef7` (Django checks, migration check, and **605 isolated backend tests**).
+- [x] Part 6 — Variant management, product/variant media upload and listing, primary-image selection, and read-only card-transfer review queue. Merged into `main` through PR #8 (`c0bd3a0`); CI and post-merge local verification passed, including **605 isolated backend tests**.
 
 Part 6 security and domain boundaries:
 - A staff account cannot approve or reject a card-transfer receipt for an order it placed or a submission it created, including when the customer account was later promoted to staff. The guard runs before payment/order/reservation mutation.
@@ -197,8 +196,7 @@ Part 6 security and domain boundaries:
 **Status: Planned — not started.**
 
 - [ ] Verify staff authentication, exact permission boundaries, CSRF behavior, and sensitive-data audit.
-- [ ] Verify image validation, primary-image uniqueness across product and variant media, and private receipt access.
-- [ ] Verify inventory, order, payment, and customer operational workflows against existing services.
+- [ ] Verify image validation, primary-image uniqueness across product and variant media, and private receipt access.- [ ] Verify inventory, order, payment, and customer operational workflows against existing services.
 - [ ] Run the full backend suite only through `manage_isolated_tests.py` against the isolated test database.
 - [ ] Perform real-browser integration checks against the actual backend; do not claim end-to-end completion from unit tests alone.
 
@@ -219,13 +217,13 @@ Do not invent staff roles, permissions, dashboard metrics, or business workflows
 - Phase 5.2B full backend suite: **520 tests passed** on 2026-12-07 using `manage_isolated_tests.py test --keepdb` against the isolated `test_medisa_db`; runtime 96.787 seconds. The focused Orders suite also passed (**12 tests**).
 - The 50-product demo seed command was validated with `git diff --check`, Python compilation, and **232 catalog/inventory tests passed**. It was then applied successfully: 50 existing demo products reused, no new products/images/stock movements created by that run, and unrelated products left untouched.
 - Read-only seed verification found 50 MED opening stock movements across 50 SKUs, 27 primary images, and no missing/mismatched ProductPrimaryMedia registry entries. The database contained 51 products in total, including one unrelated product.
-- The seed command was committed and pushed in `bf2c609` (`feat: expand demo product seed to 50 products`). The latest inspected `main` head is `bf2c609`.
+- The seed command was committed and pushed in `bf2c609` (`feat: expand demo product seed to 50 products`). The latest confirmed `main` head after the documentation/settings update is `4740cf4` (`test: load isolated database settings from env`), pushed to `origin/main`.
 - PR #5, which integrates the storefront/commerce work, is merged into `main` (merge commit observed before the seed commit: `995b015`). Its reported frontend lint and production build checks passed. The available evidence does not establish a complete real-browser end-to-end checkout/payment run.
-- The current API/router inspection confirms public catalog, wishlist, guest/customer cart, checkout, customer order, payment, address, and geographic endpoints plus a limited set of staff order/payment actions. A complete React administration panel and full staff management API surface are not present.
+- The current merged `main` includes the Phase 5.4B staff administration API surface for authentication/permissions, catalog/taxonomy, inventory/warehouses, collections/attributes, customer/address/order/payment read views, variants/media, and card-transfer queue. The dedicated React administration panel is not yet implemented.
 - The real frontend/backend authentication integration test (2026-12-05) verified new-customer OTP registration, session persistence after reload, and logout through the actual Django backend and Vite frontend.
 - Existing guarded migration `addresses.0002_replace_address_line_with_district_and_street` remains unapplied to the primary database pending separate data review and explicit approval.
 - Geographic 1404 data was imported and verified; do not rerun the import during routine development.
-- No production migration or test run against the primary database `medisa_db` is recorded here. Preserve `medisa_db` and the private `backend/.env`.
+- Post-merge local verification on `main` (2026-12-10): Django system check passed; all **605 isolated backend tests** passed using `manage_isolated_tests.py test -v 2 --keepdb`; `makemigrations --check --dry-run` reported `No changes detected`. A local-only update to `backend/config/isolated_test_settings.py` loads isolated test DB credentials from `backend/.env` while enforcing the exact database name `test_medisa_db`; this change was committed as `4740cf4` and pushed to `origin/main`. No production migration or test run against the primary database `medisa_db` is recorded here. Preserve `medisa_db` and the private `backend/.env`.
 
 ## Project Safety Rules
 
@@ -298,7 +296,6 @@ Approved rate limits recorded in the Word document:
 - Each OTP challenge allows at most five incorrect attempts; the fifth incorrect attempt invalidates that code. Issuing a new code does not erase the separate relevant request quotas.
 - The Word record does not approve a separate rolling failed-verification quota per phone number. Do not add one without a new explicit decision.
 - The Word record explicitly corrects a mistaken proposal that treated 20 IP attempts/hour as a verification-failure quota: it is the OTP-request quota. The verification IP quota is 30/hour and 100/day.
-
 **Status:** These are recorded as approved design values and are reported in the Word record as already implemented. Preserve the existing implementation unless a code/test inspection identifies a discrepancy; do not infer implementation from this documentation alone.
 
 ### Phase 5 security decision history
@@ -397,8 +394,7 @@ This section records decisions consolidated from the recent project discussions 
 
 #### Search, filtering, and sorting
 
-- PostgreSQL is the version-one search/filter foundation; a separate search service such as Elasticsearch is not required for the first version.
-- Search covers product name, brand, and category.
+- PostgreSQL is the version-one search/filter foundation; a separate search service such as Elasticsearch is not required for the first version.- Search covers product name, brand, and category.
 - Filters include category, brand, price, color, material, configured filterable attributes, and optionally in-stock-only.
 - Sorting includes newest, lowest price, and highest price.
 - Persian search quality can be enhanced in a later iteration.
@@ -497,8 +493,7 @@ This subsection records the recent geographic-data discussion separately from th
 - The dry-run was read-only and wrote no records.
 - Duplicate city names can represent distinct source records; they must not be merged or deleted merely because their names match.
 - If `source_id` and `source_code` resolve to different internal records, the comparison must report the explicit reason `source_id_and_source_code_point_to_different_internal_records`, include both internal IDs, and require human review. Do not silently select, merge, or delete either record.
-- The user authorized only exact `YYYY-MM-DD` date validation and database-protection tests in the referenced limited change; Import logic and models were not to be changed under that authorization.
-- The focused Import-command test run reported 12 passing tests. Subsequent recorded full-suite counts varied during the work (including 266 and 272); use the latest verified test output rather than treating an intermediate count as current.
+- The user authorized only exact `YYYY-MM-DD` date validation and database-protection tests in the referenced limited change; Import logic and models were not to be changed under that authorization.- The focused Import-command test run reported 12 passing tests. Subsequent recorded full-suite counts varied during the work (including 266 and 272); use the latest verified test output rather than treating an intermediate count as current.
 - The primary database `medisa_db` must be preserved. No production geographic import or migration is authorized by these discussions.
 - The three environment variables `MEDISA_OTP_HMAC_KEY`, `MEDISA_OTP_HMAC_KEY_ID`, and `MEDISA_IP_HMAC_KEY` were reported absent at the time. Do not create temporary/fake keys, expose or modify the real `.env`, or run a production comparison that depends on those keys without a separately approved safe configuration.
 - A separate `geographic_readonly_settings.py` approach was proposed in discussion but was not recorded as user-approved; do not treat that proposal as an approved implementation decision.
@@ -598,7 +593,6 @@ The invoice design in section C is expanded by the following decisions from the 
 - Access to financial reports/exports follows role permissions: Store Manager full access; finance staff only within granted finance permissions; order operators only the invoices needed for their operational work.
 
 ### J. System operations, audit, backups, and security controls from the Word record
-
 All controls in this section are **Approved — Design Only** unless independently implemented and verified. Preserve separation of duties and do not weaken an existing control when adding a more specific rule.
 
 #### System logs and alerts
@@ -698,7 +692,6 @@ This is the authoritative phase-level status summary. A phase appearing in a roa
 **Status: Completed — Implemented and Verified (per recorded project history).**
 
 Scope: Django and PostgreSQL foundation; custom phone-number User model; Iranian phone normalization and E.164 storage; environment validation and private environment file; pinned dependencies and documentation; secure phone-based Django Admin; DRF foundation, session authentication, permissions, JSON-only API, pagination/throttling, versioned routes and public health endpoint; Persian localization and Asia/Tehran timezone.
-
 Tasks 1–7 are recorded as completed. Do not reopen or repeat them without evidence of a defect or an explicitly scoped change.
 
 ### Phase 2 — Authentication and Customer Accounts
@@ -793,12 +786,11 @@ Migration `payments.0005_payment_initiation_safety` adds the initiation timestam
 
 #### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: Backend administration API work is implemented through Phase 5.4B Part 5 on the sequential feature-branch chain; Part 5 has passed review and isolated-suite verification. The dedicated React administration panel remains planned. The Part 5 branch has not been merged into its Part 4 base or into `main`.**
+**Status: Backend administration API work is implemented through Phase 5.4B Part 5 on the sequential feature-branch chain; Part 5 has passed review and isolated-suite verification. The dedicated React administration panel remains planned. Parts 1–6 have been integrated into `main` through PR #8; the dedicated React administration panel remains planned.**
 
 The staff-facing administration deliverable is being built as bounded backend/API and frontend work packages. Django Admin remains a technical/support tool and does not satisfy the dedicated React administration-panel deliverable.
 
 ##### Phase 5.4B — Staff Administration APIs
-
 - [x] Parts 1–4 — Earlier staff-authentication, permission/audit, and administration API work packages are included in the Part 4 base branch. Their detailed scope is recorded in their respective branch history.
 - [x] Part 5 — Customer, address, order, and payment administration APIs:
   - GET-only customer list/detail and customer address/order views.
