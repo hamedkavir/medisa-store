@@ -22,6 +22,10 @@ Notable project changes are recorded here in reverse chronological order.
 
 ## Unreleased
 
+### Verification
+- GitHub Actions passed for PR #7 head `5a9eef7b26937ca0954fc66a02cbea2917035131` on both `push` (run [48552637897](https://github.com/hamedkavir/medisa-store/actions/runs/48552637897)) and `pull_request` (run [48552650710](https://github.com/hamedkavir/medisa-store/actions/runs/48552650710)). Django system checks passed, `makemigrations --check --dry-run` reported `No changes detected`, and the isolated backend suite passed **605 tests in 58.315 seconds**. CI used an ephemeral PostgreSQL service container and the isolated test database; the primary `medisa_db` and real `backend/.env` were not used.
+- GitHub Actions emitted a non-blocking deprecation warning because `actions/checkout@v4` and `actions/setup-python@v5` target Node.js 20; consider updating these actions to Node.js 24-compatible releases in a separate maintenance change.
+
 ### Added
 - Phase 5.4B Part 6 staff APIs for product variants, product/variant media upload and listing, atomic primary-image selection, and a read-only card-transfer review queue.
 - A payment-review ownership guard: a staff account cannot approve or reject a card-transfer receipt for an order it placed or a submission it created, including after the customer account is promoted to staff.
