@@ -7,7 +7,6 @@ created. Any audit failure prevents the response from containing those fields.
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import DatabaseError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, serializers
@@ -40,9 +39,11 @@ def _record_sensitive_read(*, request, customer, context, fields):
         raise ValidationError({"reason": exc.messages})
     except Exception as exc:
         # Fail closed: no sensitive serializer is evaluated after an audit error.
-        raise APIException(
+        error = APIException(
             "ثبت سوابق دسترسی به اطلاعات حساس انجام نشد؛ اطلاعات نمایش داده نشد."
-        ) from exc
+        )
+        error.status_code = 503
+        raise error from exc
 
 
 class AdminCustomerListSerializer(serializers.ModelSerializer):
@@ -56,6 +57,13 @@ class AdminCustomerListSerializer(serializers.ModelSerializer):
             "date_joined",
             "phone_verified_at",
         )
+        read_only_fields = fields
+
+
+class AdminCustomerSafeDetailSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = ("id", "first_name", "last_name", "is_active", "date_joined", "last_login", "phone_verified_at")
         read_only_fields = fields
 
 
@@ -142,8 +150,7 @@ class AdminCustomerDetailView(APIView):
             )
             data = AdminCustomerDetailSerializer(customer).data
         else:
-            data = AdminCustomerListSerializer(customer).data
-            data["last_login"] = customer.last_login
+            data = AdminCustomerSafeDetailSerializer(customer).data
         return Response(data)
 
 
