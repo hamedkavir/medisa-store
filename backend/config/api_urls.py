@@ -67,6 +67,17 @@ from payments.admin_api import (
     AdminPaymentListView,
 )
 
+from catalog.admin_variant_media_api import (
+    AdminProductMediaListCreateView,
+    AdminProductMediaSetPrimaryView,
+    AdminProductVariantDeactivateView,
+    AdminProductVariantDetailView,
+    AdminProductVariantListCreateView,
+    AdminVariantMediaListCreateView,
+    AdminVariantMediaSetPrimaryView,
+)
+from payments.admin_transfer_queue_api import AdminCardTransferQueueView
+
 from orders.views import (
     CartItemDetailView, CartMergeView, CartView, CODCollectionView,
     CODCollectionVoidView, CODConfirmView, CardTransferReceiptView,
@@ -202,4 +213,13 @@ urlpatterns = [
     path("admin/payments/", AdminPaymentListView.as_view(), name="admin-payment-list"),
     path("admin/payments/<uuid:pk>/", AdminPaymentDetailView.as_view(), name="admin-payment-detail"),
     path("admin/payments/<uuid:pk>/events/", AdminPaymentEventListView.as_view(), name="admin-payment-events"),
+
+    path("admin/catalog/products/<uuid:product_id>/variants/", AdminProductVariantListCreateView.as_view(), name="admin-product-variants"),
+    path("admin/catalog/variants/<uuid:pk>/", AdminProductVariantDetailView.as_view(), name="admin-product-variant-detail"),
+    path("admin/catalog/variants/<uuid:pk>/deactivate/", AdminProductVariantDeactivateView.as_view(), name="admin-product-variant-deactivate"),
+    path("admin/catalog/products/<uuid:product_id>/media/", AdminProductMediaListCreateView.as_view(), name="admin-product-media"),
+    path("admin/catalog/products/<uuid:product_id>/media/<uuid:media_id>/set-primary/", AdminProductMediaSetPrimaryView.as_view(), name="admin-product-media-set-primary"),
+    path("admin/catalog/variants/<uuid:variant_id>/media/", AdminVariantMediaListCreateView.as_view(), name="admin-variant-media"),
+    path("admin/catalog/variants/<uuid:variant_id>/media/<uuid:media_id>/set-primary/", AdminVariantMediaSetPrimaryView.as_view(), name="admin-variant-media-set-primary"),
+    path("admin/card-transfer-submissions/", AdminCardTransferQueueView.as_view(), name="admin-card-transfer-queue"),
 ]

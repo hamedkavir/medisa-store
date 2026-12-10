@@ -4,7 +4,7 @@
 
 MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce project for customers in Iran.
 
-**Current status (2026-12-10):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. Phase 5.4B staff-administration backend work has progressed through Part 5 on sequential feature branches; Part 5 adds read-only customer/address/order/payment administration APIs and passed the full isolated backend suite (**604 tests**) after its audit correction. Part 5 is reviewed but remains unmerged from its Part 4 base branch. The dedicated React administration panel remains planned. A complete real-browser end-to-end checkout/payment run is not yet established.
+**Current status (2026-12-10):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. Phase 5.4B Parts 1–5 are implemented on the sequential administration feature-branch chain; Part 5 was integrated into the Part 4 base branch through PR #6 and passed the full isolated backend suite (**604 tests**) after its audit correction. Part 6 (variants, media, and card-transfer queue APIs) is implemented and verified on `phase-5-4b-part6-variants-media-transfer-queue`: the focused regression test and full isolated backend suite passed (**605 tests**), and GitHub Actions passed for both `push` and `pull_request` on PR head `5a9eef7` (Django checks, migration check, and 605 isolated backend tests). Phase 5.4B is not yet merged into `main`; the dedicated React administration panel remains planned. A complete real-browser end-to-end checkout/payment run is not yet established.
 
 The Phase 5.4B administration APIs require active staff status and exact Django permissions. Part 5 endpoints are GET-only; sensitive customer/address responses require durable successful audit and fail closed if auditing fails. See `PLAN.md` and `CHANGELOG.md` for scope and integration status.
 
@@ -52,8 +52,8 @@ Authentication is session-based. The project does not use JWT or bearer-token au
 
 Not yet complete or not established by current verification:
 
-- Dedicated React staff administration panel and the complete staff-management API surface.
-- Phase 5.4B Part 1 staff sign-in, staff access metadata, and the sensitive-data audit foundation: code exists in the working tree, but no isolated test run, migration application, or runtime verification has happened.
+- Dedicated React staff administration panel.
+- Phase 5.4B Part 6 is implemented and verified locally and in GitHub Actions: the focused regression test and full isolated backend suite passed (**605 tests**); both CI triggers (`push` and `pull_request`) passed on PR head `5a9eef7`.
 - Full real-browser end-to-end verification of the customer journey through checkout and payment outcomes.
 - Production-selected/configured online payment gateway and live SMS delivery.
 - Production same-origin deployment, shipping charges, taxes, discounts/promotions, and full fulfillment/delivery workflows.
@@ -73,10 +73,11 @@ The versioned API is under `/api/v1/`. The following endpoint groups are impleme
 | Checkout and customer orders | `/checkout/`, `/orders/`, `/orders/{id}/`, and supported order actions |
 | Payments | Payment callback, retry, and card-transfer submission workflows |
 | Selected staff operations | Authorized order cancellation, card-transfer review/receipt, COD collection, and ambiguous-payment reconciliation |
+| Staff administration APIs (feature branch) | Product variants/media, collections/attributes, inventory/transfers, customers/addresses, orders/payments, and card-transfer review queue |
 
 Customer address ownership is derived from the authenticated session, never from request data. The address model stores a City foreign key; Province is derived through City. Address fields include district and street.
 
-**Administration boundary:** the staff routes above cover selected operational actions only. They do not provide full catalog CRUD, warehouse transfer management, staff order search, customer administration, review moderation, or a complete dashboard/reporting API. These are planned for Phase 5.4.
+**Administration boundary:** the sequential Phase 5.4B feature-branch chain contains the staff API work for catalog/taxonomy, inventory/transfers, customer/order/payment reads, and variants/media/card-transfer queue. These changes are not yet merged into `main`; Part 6 has passed local isolated verification (**605 tests**). The React staff administration panel, review moderation (blocked on missing domain foundations), and dashboard/reporting APIs remain outside the completed scope. The React staff administration panel, review moderation (blocked on missing domain foundations), and dashboard/reporting APIs remain outside the completed scope.
 
 ## Repository layout
 
@@ -186,7 +187,7 @@ From the `backend` directory, run the full suite with:
 .\.venv\Scripts\python.exe manage_isolated_tests.py test --keepdb
 ```
 
-The latest recorded full-suite verification completed **323 tests successfully**.
+The Part 6 feature branch's latest local full-suite verification completed **605 tests successfully** using `manage_isolated_tests.py test -v 2 --keepdb`; the focused regression test for preventing staff from reviewing their own card-transfer receipts also passed. GitHub Actions independently passed both `push` and `pull_request` runs for PR head `5a9eef7`: Django system checks passed, the migration check reported `No changes detected`, and all **605 isolated backend tests passed** in 58.315 seconds.
 
 Check model/migration consistency without creating a migration:
 
