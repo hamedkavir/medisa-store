@@ -127,6 +127,7 @@ class InventoryAdminAPITests(APITestCase):
         User = get_user_model()
         root = User.objects.create_superuser(
             phone_number="+989121111114",
+            password="Test-Only-Strong-Password-123!",
         )
         self.authenticate(root)
         response = self.client.get("/api/v1/admin/inventory/warehouses/")
