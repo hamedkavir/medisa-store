@@ -17,7 +17,7 @@ Notable project changes are recorded here in reverse chronological order.
 ### Verification and integration
 - Full isolated backend suite: **604 tests passed** after the address-audit correction, using `manage_isolated_tests.py test -v 2 --keepdb`.
 - Code review found no blocking issue.
-- Part 5 is committed on `phase-5-4b-part5-customer-order-payment-admin-api`, based on `phase-5-4b-part4-collections-attributes-admin-api`. It remains unmerged pending independent integration review.
+- Part 5 was integrated into `phase-5-4b-part4-collections-attributes-admin-api` through PR #6 (squash commit `c3454b1`). The Phase 5.4B feature-branch chain remains unmerged into `main`.
 - The dedicated React administration panel remains planned; this part delivers backend read-only administration APIs only.
 
 ## Unreleased
