@@ -6,7 +6,8 @@ from accounts.views import CurrentUserView, CsrfTokenView, LogoutView, OTPReques
 from addresses.views import AddressDetailView, AddressListCreateView, AddressSetDefaultView
 from config.api_views import HealthCheckView
 from locations.views import CityListView, ProvinceListView
-from catalog.public_api import PublicBrandList, PublicCategoryList, PublicCollectionList, PublicProductDetail, PublicProductList\nfrom catalog.admin_taxonomy_api import (
+from catalog.public_api import PublicBrandList, PublicCategoryList, PublicCollectionList, PublicProductDetail, PublicProductList
+from catalog.admin_taxonomy_api import (
     AttributeDetailView,
     AttributeListCreateView,
     AttributeOptionDeactivateView,
