@@ -1,4 +1,4 @@
-"""Local-only test settings that never load backend/.env.
+"""Local-only test settings restricted to the dedicated test database.
 
 Database access is restricted to the existing ``test_medisa_db`` database on
 the local PostgreSQL server. The test database must already exist; this module
@@ -10,6 +10,7 @@ import importlib
 import os
 import secrets
 import sys
+from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -62,19 +63,35 @@ for _name in dir(_base_test_settings):
         globals()[_name] = getattr(_base_test_settings, _name)
 
 
-TEST_DATABASE_NAME = "test_medisa_db"
-if TEST_DATABASE_NAME == "medisa_db":
-    raise ImproperlyConfigured("The isolated test database name is unsafe.")
+from dotenv import dotenv_values
 
-TEST_DATABASE_USER = os.environ.get("MEDISA_TEST_DB_USER", "").strip()
-TEST_DATABASE_PASSWORD = os.environ.get("MEDISA_TEST_DB_PASSWORD")
-if not TEST_DATABASE_USER or TEST_DATABASE_PASSWORD is None:
+_test_env_file = Path(__file__).resolve().parents[1] / ".env"
+_test_env = dotenv_values(_test_env_file)
+
+
+def _test_env_value(name, default=None):
+    return os.environ.get(name, _test_env.get(name, default))
+
+
+TEST_DATABASE_NAME = (_test_env_value(
+    "MEDISA_TEST_DB_NAME", "test_medisa_db"
+) or "").strip()
+
+if TEST_DATABASE_NAME != "test_medisa_db":
     raise ImproperlyConfigured(
-        "Set MEDISA_TEST_DB_USER and MEDISA_TEST_DB_PASSWORD in the process "
-        "environment to use the isolated test database."
+        "The isolated test database must be exactly test_medisa_db."
     )
 
-TEST_DATABASE_PORT = os.environ.get("MEDISA_TEST_DB_PORT", "5432").strip()
+TEST_DATABASE_USER = (_test_env_value("MEDISA_TEST_DB_USER", "") or "").strip()
+TEST_DATABASE_PASSWORD = _test_env_value("MEDISA_TEST_DB_PASSWORD")
+
+if not TEST_DATABASE_USER or TEST_DATABASE_PASSWORD is None:
+    raise ImproperlyConfigured(
+        "Set MEDISA_TEST_DB_USER and MEDISA_TEST_DB_PASSWORD in backend/.env "
+        "to use the isolated test database."
+    )
+
+TEST_DATABASE_PORT = (_test_env_value("MEDISA_TEST_DB_PORT", "5432") or "").strip()
 if not TEST_DATABASE_PORT.isdigit() or not 1 <= int(TEST_DATABASE_PORT) <= 65535:
     raise ImproperlyConfigured("MEDISA_TEST_DB_PORT must be a valid TCP port.")
 
@@ -90,3 +107,4 @@ DATABASES = {
         "TEST": {"NAME": TEST_DATABASE_NAME},
     }
 }
+
