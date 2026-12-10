@@ -95,6 +95,12 @@ class AdminVariantMediaAPITests(TestCase):
         )
         self.assertEqual(patched.status_code, 200)
         self.assertEqual(patched.data["name"], "رنگ مشکی")
+        immutable_sku = self.client.patch(
+            f"/api/v1/admin/catalog/variants/{variant_id}/",
+            {"sku": "MANTOU-P6-RENAMED"},
+            format="json",
+        )
+        self.assertEqual(immutable_sku.status_code, 400)
 
         deactivated = self.client.post(f"/api/v1/admin/catalog/variants/{variant_id}/deactivate/")
         self.assertEqual(deactivated.status_code, 200)
@@ -281,6 +287,22 @@ class AdminCardTransferQueueAPITests(TestCase):
 
         approved = self.client.get(base + "?review_status=approved")
         self.assertEqual(approved.data["count"], 0)
+        rejected_submission = CardTransferSubmission.objects.create(
+            payment=self.payment,
+            receipt_image="private/rejected-receipt.png",
+            source_card_last_four="9876",
+            transferred_amount_toman=250000,
+            transferred_at=timezone.now(),
+            receipt_sha256="c" * 64,
+            idempotency_key=uuid.uuid4(),
+            submitted_by=self.customer,
+            approved=False,
+            reviewed_by=self.staff,
+            review_reason="رسید نامعتبر",
+            reviewed_at=timezone.now(),
+        )
+        rejected = self.client.get(base + "?review_status=rejected")
+        self.assertEqual(rejected.data["count"], 1)
         by_order = self.client.get(base + "?order_number=610001")
         self.assertEqual(by_order.data["count"], 1)
         invalid = self.client.get(base + "?review_status=unknown")
