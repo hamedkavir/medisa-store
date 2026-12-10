@@ -4,9 +4,9 @@
 
 MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce project for customers in Iran.
 
-**Current status (2026-12-09):** Backend foundation, accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. A dedicated React administration panel and complete staff-management APIs remain planned. A complete real-browser end-to-end checkout/payment run is not yet established.
+**Current status (2026-12-10):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. Phase 5.4B staff-administration backend work has progressed through Part 5 on sequential feature branches; Part 5 adds read-only customer/address/order/payment administration APIs and passed the full isolated backend suite (**604 tests**) after its audit correction. Part 5 is reviewed but remains unmerged from its Part 4 base branch. The dedicated React administration panel remains planned. A complete real-browser end-to-end checkout/payment run is not yet established.
 
-Phase 5.4B Part 1 (staff password sign-in, staff access metadata in `/auth/me/`, the sensitive-data permission and audit foundation, and per-endpoint staff permissions) exists only as uncommitted working-tree code on a separate branch. It has not been run, tested, or migrated anywhere; see `CHANGELOG.md`.
+The Phase 5.4B administration APIs require active staff status and exact Django permissions. Part 5 endpoints are GET-only; sensitive customer/address responses require durable successful audit and fail closed if auditing fails. See `PLAN.md` and `CHANGELOG.md` for scope and integration status.
 
 ## Architecture
 

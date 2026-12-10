@@ -48,6 +48,25 @@ from inventory.admin_api import (
     WarehouseTransferListCreateView,
     WarehouseTransferReceiptListCreateView,
 )
+
+from accounts.admin_customer_api import (
+    AdminCustomerAddressListView,
+    AdminCustomerDetailView,
+    AdminCustomerListView,
+    AdminCustomerOrderListView,
+)
+from orders.admin_api import (
+    AdminOrderDetailView,
+    AdminOrderEventListView,
+    AdminOrderItemListView,
+    AdminOrderListView,
+)
+from payments.admin_api import (
+    AdminPaymentDetailView,
+    AdminPaymentEventListView,
+    AdminPaymentListView,
+)
+
 from orders.views import (
     CartItemDetailView, CartMergeView, CartView, CODCollectionView,
     CODCollectionVoidView, CODConfirmView, CardTransferReceiptView,
@@ -171,4 +190,16 @@ urlpatterns = [
     path("admin/inventory/transfers/<uuid:transfer_id>/dispatch/", WarehouseTransferDispatchView.as_view(), name="admin-warehouse-transfer-dispatch"),
     path("admin/inventory/transfers/<uuid:transfer_id>/receipts/", WarehouseTransferReceiptListCreateView.as_view(), name="admin-warehouse-transfer-receipts"),
     path("admin/inventory/transfers/<uuid:transfer_id>/close-shortage/", WarehouseTransferCloseShortageView.as_view(), name="admin-warehouse-transfer-close-shortage"),
+
+    path("admin/customers/", AdminCustomerListView.as_view(), name="admin-customer-list"),
+    path("admin/customers/<int:pk>/", AdminCustomerDetailView.as_view(), name="admin-customer-detail"),
+    path("admin/customers/<int:pk>/addresses/", AdminCustomerAddressListView.as_view(), name="admin-customer-addresses"),
+    path("admin/customers/<int:pk>/orders/", AdminCustomerOrderListView.as_view(), name="admin-customer-orders"),
+    path("admin/orders/", AdminOrderListView.as_view(), name="admin-order-list"),
+    path("admin/orders/<uuid:pk>/", AdminOrderDetailView.as_view(), name="admin-order-detail"),
+    path("admin/orders/<uuid:pk>/items/", AdminOrderItemListView.as_view(), name="admin-order-items"),
+    path("admin/orders/<uuid:pk>/events/", AdminOrderEventListView.as_view(), name="admin-order-events"),
+    path("admin/payments/", AdminPaymentListView.as_view(), name="admin-payment-list"),
+    path("admin/payments/<uuid:pk>/", AdminPaymentDetailView.as_view(), name="admin-payment-detail"),
+    path("admin/payments/<uuid:pk>/events/", AdminPaymentEventListView.as_view(), name="admin-payment-events"),
 ]

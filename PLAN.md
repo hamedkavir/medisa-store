@@ -764,9 +764,27 @@ Migration `payments.0005_payment_initiation_safety` adds the initiation timestam
 
 #### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: Partially implemented — Not Yet Verified. Phase 5.4B Part 1 code exists in the working tree on a branch; no test run, migration application, or runtime verification is recorded.**
+**Status: Backend administration API work is implemented through Phase 5.4B Part 5 on the sequential feature-branch chain; Part 5 has passed review and isolated-suite verification. The dedicated React administration panel remains planned. The Part 5 branch has not been merged into its Part 4 base or into `main`.**
 
-Build the dedicated staff-facing React administration interface backed by authenticated DRF administration APIs. Scope includes role-aware navigation and permissions, dashboard, catalog/product/variant/media management, categories/brands/collections/attributes, inventory and warehouse operations, order/payment workflows, customer/address lookup, review moderation, and role-scoped reporting/audit visibility where supported by approved designs. Django Admin remains a technical/support tool and does not satisfy this deliverable. Inspect existing APIs and permission rules before implementation; do not invent roles or business workflows.
+The staff-facing administration deliverable is being built as bounded backend/API and frontend work packages. Django Admin remains a technical/support tool and does not satisfy the dedicated React administration-panel deliverable.
+
+##### Phase 5.4B — Staff Administration APIs
+
+- [x] Parts 1–4 — Earlier staff-authentication, permission/audit, and administration API work packages are included in the Part 4 base branch. Their detailed scope is recorded in their respective branch history.
+- [x] Part 5 — Customer, address, order, and payment administration APIs:
+  - GET-only customer list/detail and customer address/order views.
+  - GET-only order list/detail, items, and event history.
+  - GET-only payment list/detail and event history.
+  - Active-staff checks plus exact Django model permissions on every endpoint.
+  - Sensitive customer/address fields are returned only after the required permission checks and durable successful audit; audit failure fails closed.
+  - No mutation, deletion, status changes, refunds, or payment actions are introduced by Part 5.
+  - Sensitive credentials, OTP/digest/key material, idempotency keys, gateway references, redirect URLs, and private payment evidence are excluded from these serializers.
+- **Verification:** the full isolated backend suite passed **604 tests** after the address-audit correction, using `manage_isolated_tests.py` with `--keepdb`. No model or migration files were changed in Part 5. No production migration or primary-database operation was performed.
+- **Review/integration:** code review found no blocking issue. Part 5 is ready for independent integration review on `phase-5-4b-part5-customer-order-payment-admin-api`, based on `phase-5-4b-part4-collections-attributes-admin-api`. It remains unmerged pending the integration decision.
+
+##### Remaining Phase 5.4 scope
+
+Build the dedicated staff-facing React administration interface backed by the approved administration APIs. Scope includes role-aware navigation and permissions, dashboard, catalog/product/variant/media management, categories/brands/collections/attributes, inventory and warehouse operations, order/payment workflows, customer/address lookup, review moderation, and role-scoped reporting/audit visibility where supported by approved designs. Do not invent roles or business workflows.
 
 ### Phase 6 — Commerce and Operations
 
