@@ -34,7 +34,7 @@ class AccountsApiSessionTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
-    def test_me_requires_authentication_and_returns_only_profile_fields(self):
+    def test_me_requires_authentication_and_returns_profile_and_access_flags(self):
         anonymous_response = self.client.get(reverse("api-v1:auth-me"))
         self.assertEqual(
             anonymous_response.status_code, status.HTTP_403_FORBIDDEN
@@ -54,11 +54,12 @@ class AccountsApiSessionTests(TestCase):
                 "first_name": "Sara",
                 "last_name": "Example",
                 "phone_verified": False,
+                "is_staff": False,
+                "is_superuser": False,
+                "permissions": [],
             },
         )
         self.assertNotIn("password", response.json())
-        self.assertNotIn("is_staff", response.json())
-        self.assertNotIn("is_superuser", response.json())
         self.assertNotIn("groups", response.json())
         self.assertNotIn("user_permissions", response.json())
 
@@ -74,6 +75,9 @@ class AccountsApiSessionTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertTrue(response.json()["phone_verified"])
+        self.assertTrue(response.json()["is_staff"])
+        self.assertFalse(response.json()["is_superuser"])
+        self.assertEqual(response.json()["permissions"], [])
         staff_user.refresh_from_db()
         self.assertTrue(staff_user.is_staff)
 

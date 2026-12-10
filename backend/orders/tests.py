@@ -27,7 +27,7 @@ from orders.models import CartItem, Order
 from orders.serializers import OrderSerializer
 from orders.services import cancel_order, create_checkout_order
 from payments.gateways import DefiniteGatewayInitiationFailure, GatewayInitiationInProgress, GatewayInitiationUnknown, GatewayUnavailable, VerifiedCallback
-from payments.models import Payment, PaymentEvent
+from payments.models import CardTransferSubmission, Payment, PaymentEvent
 from payments.services import (
     confirm_cod_order,
     create_payment_retry,
@@ -906,6 +906,69 @@ class CommerceFlowTests(TransactionTestCase):
         self.assertEqual(payment.status, Payment.Status.SUCCEEDED)
         self.assertEqual(reservation.status, InventoryReservation.Status.SECURED)
         self.assertEqual(reservation.expires_at, expiry)
+
+    def test_staff_cannot_review_own_card_transfer_receipts_after_customer_promotion(self):
+        submissions = []
+        reservations = []
+        buffer = BytesIO()
+        Image.new("RGB", (8, 8), "white").save(buffer, format="PNG")
+        image_bytes = buffer.getvalue()
+
+        with tempfile.TemporaryDirectory() as media_root, override_settings(PRIVATE_MEDIA_ROOT=media_root):
+            for index in range(2):
+                self.add_line()
+                order, payment, _ = self.checkout(method=Order.PaymentMethod.CARD_TO_CARD)
+                reservation = order.items.get().reservation
+                reservations.append((reservation.pk, reservation.status, reservation.expires_at))
+                receipt = SimpleUploadedFile(
+                    f"own-receipt-{index}.png", image_bytes, content_type="image/png"
+                )
+                submission, created = submit_card_transfer(
+                    order_id=order.pk,
+                    customer=self.customer,
+                    image=receipt,
+                    source_card_last_four="1234",
+                    amount_toman=payment.amount_toman,
+                    transferred_at=timezone.now(),
+                    idempotency_key=uuid.uuid4(),
+                    receipt_sha256=sha256(image_bytes).hexdigest(),
+                )
+                self.assertTrue(created)
+                submissions.append((order.pk, payment.pk, submission.pk))
+
+            # This is the important lifecycle: the account placed the orders
+            # as a customer and was promoted to staff afterwards.
+            self.customer.is_staff = True
+            self.customer.user_permissions.add(
+                Permission.objects.get(
+                    codename="review_cardtransfersubmission",
+                    content_type__app_label="payments",
+                )
+            )
+            self.customer.save(update_fields=("is_staff",))
+
+            for (order_id, payment_id, submission_id), approve in zip(submissions, (True, False)):
+                with self.assertRaises(ValidationError):
+                    review_card_transfer(
+                        submission_id=submission_id,
+                        actor=self.customer,
+                        approve=approve,
+                        reason="بررسی آزمایشی",
+                    )
+
+                order = Order.objects.get(pk=order_id)
+                payment = Payment.objects.get(pk=payment_id)
+                submission = CardTransferSubmission.objects.get(pk=submission_id)
+                self.assertEqual(order.status, Order.Status.PLACED)
+                self.assertEqual(payment.status, Payment.Status.PENDING_REVIEW)
+                self.assertIsNone(submission.approved)
+                self.assertIsNone(submission.reviewed_at)
+                self.assertIsNone(submission.reviewed_by_id)
+
+        for reservation_id, original_status, original_expiry in reservations:
+            reservation = InventoryReservation.objects.get(pk=reservation_id)
+            self.assertEqual(reservation.status, original_status)
+            self.assertEqual(reservation.expires_at, original_expiry)
 
     def test_cod_partial_collections_are_idempotent_and_only_confirmed_order_can_collect(self):
         self.add_line()

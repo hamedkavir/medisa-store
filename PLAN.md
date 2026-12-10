@@ -1,6 +1,6 @@
 # MEDISA — Project Plan
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 ## Project Overview
 
@@ -157,18 +157,52 @@ Preserve the existing session/CSRF authentication foundation; do not introduce J
 
 ### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: Planned — no dedicated React admin routes or complete administration API set are present in the inspected `main` branch.**
+**Status: In progress.** The 5.4A staff identity/authentication/authorization design is approved. Phase 5.4B Parts 1–5 are implemented on the sequential administration feature-branch chain; Part 5 was integrated into the Part 4 base branch through PR #6 (squash commit `c3454b1`) and its full isolated backend suite passed (**604 tests**) after the address-audit correction. Part 6 is implemented and its focused test plus the full isolated backend suite have passed (**605 tests**). The Part 6 branch remains in PR #7 and is not yet merged into `main`.
 
-The existing Django Admin and selected staff endpoints provide limited operational tools, but they do not satisfy the dedicated React administration deliverable. The current API surface does not provide complete staff workflows for catalog CRUD, inventory transfer operations, staff order search/management, customer management, review moderation, or dashboards/reports.
+**Part 6 implementation and isolated verification are complete** on `phase-5-4b-part6-variants-media-transfer-queue`. It adds staff APIs for product variants, product/variant media upload and listing, cross-product/variant primary-image selection, and a read-only card-transfer review queue. The focused regression test and full isolated backend suite passed locally (**605 tests**) using `manage_isolated_tests.py test -v 2 --keepdb`. GitHub Actions also passed on PR head commit `5a9eef7b26937ca0954fc66a02cbea2917035131`: Django system checks, migration-file check (`No changes detected`), and all **605 isolated backend tests** (58.315 seconds). Both the `push` and `pull_request` workflow runs succeeded. No model or migration change was made for Part 6.
 
-Execution sequence:
+Part 1 implementation includes staff password sign-in, staff access metadata, the sensitive-customer-data permission and append-only audit, per-endpoint staff permissions, and PostgreSQL-backed sign-in quotas. The staff throttling implementation uses PostgreSQL rows and transaction-scoped locks; it does not add Redis or another external service. `MEDISA_TRUSTED_PROXY_IPS` defaults to empty, so forwarded client addresses are trusted only when the immediate peer is explicitly listed.
 
-1. **5.4A — Staff identity, authentication, and authorization design:** inspect the existing staff account/password workflow and permission model; decide the staff sign-in/session flow and role/permission response needed by the frontend. Customer OTP login intentionally excludes staff, superusers, and inactive users. The current `/api/v1/auth/me/` response does not expose staff role/permission metadata. Preserve session authentication and CSRF; do not introduce JWT.
-2. **5.4B — Administration APIs:** implement only the approved, permission-scoped endpoints needed for catalog management, inventory/warehouse operations, staff order/payment workflows, customer/address lookup, and other approved operational tasks. Reuse existing models/services and approved inventory decisions; do not duplicate business logic in views.
-3. **5.4C — React administration UI:** add protected admin routes, role-aware navigation, dashboard, and the approved management screens in Persian RTL.
-4. **5.4D — Security and workflow verification:** test staff authentication, permission boundaries, audit-sensitive actions, validation, concurrency, and critical workflows using the isolated test database; verify the UI against the real backend.
+The existing Django Admin and selected staff endpoints provide limited operational tools, but they do not satisfy the dedicated React administration deliverable.
 
-Do not invent staff roles, permissions, dashboard metrics, or business workflows. Final screen breakdown and permission matrix must be based on inspected backend permissions and explicit approved decisions. Django Admin may remain available as a technical/support tool, not as a substitute for the React interface.
+#### Phase 5.4B — Administration APIs
+
+- [x] Part 1 — Staff authentication, access metadata, exact permissions, sensitive-data audit, and independent staff sign-in throttling (implementation present in the feature-branch chain; verification status is recorded in the relevant commits).
+- [x] Part 2 — Category and brand administration APIs.
+- [x] Part 3 — Inventory and warehouse administration APIs.
+- [x] Part 4 — Collection, attribute, and category-attribute administration APIs.
+- [x] Part 5 — Read-only customer, address, order, and payment administration APIs; sensitive data is audited before disclosure and audit failures fail closed.
+- [x] Part 6 — Variant management, product/variant media upload and listing, primary-image selection, and read-only card-transfer review queue. Focused regression test and full isolated backend suite passed locally (**605 tests**); GitHub Actions passed for both `push` and `pull_request` on PR head `5a9eef7` (Django checks, migration check, and **605 isolated backend tests**).
+
+Part 6 security and domain boundaries:
+- A staff account cannot approve or reject a card-transfer receipt for an order it placed or a submission it created, including when the customer account was later promoted to staff. The guard runs before payment/order/reservation mutation.
+- Every endpoint requires an authenticated active staff user and the exact Django permission for the operation.
+- Variant SKU and product ownership are immutable after creation; variant deactivation must not deactivate the product's last active variant.
+- Image uploads use the existing catalog image validation. Media deletion is not exposed.
+- Primary-image selection is atomic and preserves the approved global rule: at most one primary image across all `ProductMedia` and `VariantMedia` records belonging to one Product. The `ProductPrimaryMedia` registry remains synchronized.
+- The card-transfer queue returns only operational queue metadata. Receipt files and private card-transfer evidence remain accessible only through the existing private, permission-gated receipt endpoint.
+- SessionAuthentication and CSRF remain unchanged. No JWT, model changes, migration, or primary-database operation is part of Part 6.
+
+#### Phase 5.4C — React Administration Panel
+
+**Status: Planned — not started.**
+
+- [ ] Add protected staff routes and session-aware access checks.
+- [ ] Build permission-aware navigation using the existing `/api/v1/auth/me/` metadata.
+- [ ] Implement Persian RTL administration screens for catalog/variants/media, taxonomy, inventory, orders, payments, card-transfer review, and customers.
+- [ ] Keep customer storefront authentication and routes separate from staff administration.
+
+#### Phase 5.4D — Security and Workflow Verification
+
+**Status: Planned — not started.**
+
+- [ ] Verify staff authentication, exact permission boundaries, CSRF behavior, and sensitive-data audit.
+- [ ] Verify image validation, primary-image uniqueness across product and variant media, and private receipt access.
+- [ ] Verify inventory, order, payment, and customer operational workflows against existing services.
+- [ ] Run the full backend suite only through `manage_isolated_tests.py` against the isolated test database.
+- [ ] Perform real-browser integration checks against the actual backend; do not claim end-to-end completion from unit tests alone.
+
+Do not invent staff roles, permissions, dashboard metrics, or business workflows. Use existing Django permissions and approved design decisions. Django Admin may remain available as a technical/support tool, not as a substitute for the React interface.
 
 ## Phase 6 — Commerce and Operations
 
@@ -759,9 +793,27 @@ Migration `payments.0005_payment_initiation_safety` adds the initiation timestam
 
 #### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: Planned — execution package recorded; implementation not yet started/verified.**
+**Status: Backend administration API work is implemented through Phase 5.4B Part 5 on the sequential feature-branch chain; Part 5 has passed review and isolated-suite verification. The dedicated React administration panel remains planned. The Part 5 branch has not been merged into its Part 4 base or into `main`.**
 
-Build the dedicated staff-facing React administration interface backed by authenticated DRF administration APIs. Scope includes role-aware navigation and permissions, dashboard, catalog/product/variant/media management, categories/brands/collections/attributes, inventory and warehouse operations, order/payment workflows, customer/address lookup, review moderation, and role-scoped reporting/audit visibility where supported by approved designs. Django Admin remains a technical/support tool and does not satisfy this deliverable. Inspect existing APIs and permission rules before implementation; do not invent roles or business workflows.
+The staff-facing administration deliverable is being built as bounded backend/API and frontend work packages. Django Admin remains a technical/support tool and does not satisfy the dedicated React administration-panel deliverable.
+
+##### Phase 5.4B — Staff Administration APIs
+
+- [x] Parts 1–4 — Earlier staff-authentication, permission/audit, and administration API work packages are included in the Part 4 base branch. Their detailed scope is recorded in their respective branch history.
+- [x] Part 5 — Customer, address, order, and payment administration APIs:
+  - GET-only customer list/detail and customer address/order views.
+  - GET-only order list/detail, items, and event history.
+  - GET-only payment list/detail and event history.
+  - Active-staff checks plus exact Django model permissions on every endpoint.
+  - Sensitive customer/address fields are returned only after the required permission checks and durable successful audit; audit failure fails closed.
+  - No mutation, deletion, status changes, refunds, or payment actions are introduced by Part 5.
+  - Sensitive credentials, OTP/digest/key material, idempotency keys, gateway references, redirect URLs, and private payment evidence are excluded from these serializers.
+- **Verification:** the full isolated backend suite passed **604 tests** after the address-audit correction, using `manage_isolated_tests.py` with `--keepdb`. No model or migration files were changed in Part 5. No production migration or primary-database operation was performed.
+- **Review/integration:** code review found no blocking issue. Part 5 is ready for independent integration review on `phase-5-4b-part5-customer-order-payment-admin-api`, based on `phase-5-4b-part4-collections-attributes-admin-api`. It remains unmerged pending the integration decision.
+
+##### Remaining Phase 5.4 scope
+
+Build the dedicated staff-facing React administration interface backed by the approved administration APIs. Scope includes role-aware navigation and permissions, dashboard, catalog/product/variant/media management, categories/brands/collections/attributes, inventory and warehouse operations, order/payment workflows, customer/address lookup, review moderation, and role-scoped reporting/audit visibility where supported by approved designs. Do not invent roles or business workflows.
 
 ### Phase 6 — Commerce and Operations
 

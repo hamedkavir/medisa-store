@@ -619,15 +619,18 @@ def review_card_transfer(*, submission_id, actor, approve, reason):
     if hint is None:
         raise ValidationError("رسید پیدا نشد.")
     order = _lock_order(hint["payment__order_id"])
+    submission = CardTransferSubmission.objects.select_for_update().get(pk=submission_id)
+    # A customer may later be promoted to staff. Never let that account review
+    # a receipt for its own order, even if the review permission is granted.
+    if order.customer_id == actor.pk or submission.submitted_by_id == actor.pk:
+        raise ValidationError("بررسی رسید سفارش خودتان مجاز نیست.")
     expire_order_if_due(order.pk)
     order.refresh_from_db()
     if order.status == Order.Status.CANCELLED:
-        submission = CardTransferSubmission.objects.select_for_update().get(pk=submission_id)
         return submission, False
     if approve:
         secure_order_reservations(order.pk, actor=actor, reason="تأیید رسید کارت‌به‌کارت")
     payment = Payment.objects.select_for_update().get(pk=hint["payment_id"])
-    submission = CardTransferSubmission.objects.select_for_update().get(pk=submission_id)
     if submission.approved is not None:
         if submission.approved == approve and submission.review_reason == reason:
             return submission, False

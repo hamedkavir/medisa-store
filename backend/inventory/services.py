@@ -305,6 +305,18 @@ def create_warehouse_transfer(
     return transfer
 
 @transaction.atomic
+def update_warehouse_transfer(*, transfer_id, notes):
+    """Update editable fields on a draft warehouse transfer."""
+    if not isinstance(notes, str):
+        raise ValidationError("یادداشت انتقال باید متن باشد.")
+    transfer = _get_locked_transfer(transfer_id)
+    _require_draft_transfer(transfer)
+    transfer.notes = notes
+    transfer.save(update_fields=["notes", "updated_at"])
+    return transfer
+
+
+@transaction.atomic
 def add_transfer_line(
     *,
     transfer_id,

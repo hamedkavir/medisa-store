@@ -2,6 +2,56 @@
 
 Notable project changes are recorded here in reverse chronological order.
 
+## 2026-12-10
+
+### Added
+- Phase 5.4B Part 5 customer, address, order, and payment administration APIs: read-only list/detail endpoints, customer address/order views, order items/events, and payment events.
+- Exact active-staff and Django model-permission enforcement across the new endpoints.
+- Durable audit-before-disclosure for sensitive customer/address fields, with fail-closed behavior when audit persistence fails.
+
+### Security and scope
+- Part 5 endpoints are GET-only; no create/update/delete, status mutation, refund, or payment action was added.
+- Administration serializers omit OTP/digest/key material, idempotency keys, gateway references, redirect URLs, and private payment evidence.
+- No model or migration files changed in Part 5; no production migration or primary-database operation was performed.
+
+### Verification and integration
+- Full isolated backend suite: **604 tests passed** after the address-audit correction, using `manage_isolated_tests.py test -v 2 --keepdb`.
+- Code review found no blocking issue.
+- Part 5 was integrated into `phase-5-4b-part4-collections-attributes-admin-api` through PR #6 (squash commit `c3454b1`). The Phase 5.4B feature-branch chain remains unmerged into `main`.
+- The dedicated React administration panel remains planned; this part delivers backend read-only administration APIs only.
+
+## Unreleased
+
+### Verification
+- GitHub Actions passed for PR #7 head `5a9eef7b26937ca0954fc66a02cbea2917035131` on both `push` (run [48552637897](https://github.com/hamedkavir/medisa-store/actions/runs/48552637897)) and `pull_request` (run [48552650710](https://github.com/hamedkavir/medisa-store/actions/runs/48552650710)). Django system checks passed, `makemigrations --check --dry-run` reported `No changes detected`, and the isolated backend suite passed **605 tests in 58.315 seconds**. CI used an ephemeral PostgreSQL service container and the isolated test database; the primary `medisa_db` and real `backend/.env` were not used.
+- GitHub Actions emitted a non-blocking deprecation warning because `actions/checkout@v4` and `actions/setup-python@v5` target Node.js 20; consider updating these actions to Node.js 24-compatible releases in a separate maintenance change.
+
+### Added
+- Phase 5.4B Part 6 staff APIs for product variants, product/variant media upload and listing, atomic primary-image selection, and a read-only card-transfer review queue.
+- A payment-review ownership guard: a staff account cannot approve or reject a card-transfer receipt for an order it placed or a submission it created, including after the customer account is promoted to staff.
+
+### Security and scope
+- Part 6 keeps variant SKU/product ownership immutable, prevents deactivation of a product's last active variant, preserves the global one-primary-image-per-product rule across product and variant media, and does not expose private receipt evidence through the queue.
+- The own-receipt review guard runs before payment, order, or reservation state changes. Its regression test covers both approval and rejection and confirms those states remain unchanged.
+- No model or migration change was made; no production migration or primary-database operation was performed.
+
+### Verification
+- Focused regression test: **1 test passed**.
+- Full isolated backend suite: **605 tests passed** using `manage_isolated_tests.py test -v 2 --keepdb`.
+- These results were run locally and reported by the project operator. No GitHub Actions run was found for the PR head commit; CI status is unavailable and is not represented as passing.
+
+### Added
+- Phase 5.4B Part 1 staff authentication and access-control foundation is committed on the sequential Phase 5.4B feature-branch chain: CSRF-protected session sign-in at `POST /api/v1/auth/staff/login/`, staff access metadata in `GET /api/v1/auth/me/`, the sensitive-customer-data permission and append-only audit, and PostgreSQL-backed sign-in quotas independent of OTP throttling. See the dated Phase 5.4B entry below for current verification/integration status.
+- `MEDISA_TRUSTED_PROXY_IPS` (default empty). Forwarded client addresses are used only when the immediate peer is listed; otherwise `REMOTE_ADDR` is used.
+
+### Changed
+- Seven existing staff order/payment endpoints now require active staff status plus their exact Django permission instead of the broad `is_staff` gate.
+- Frontend `AuthenticatedUser` now carries `is_staff`, `is_superuser` and `permissions`, defaulting to non-staff values where the OTP response does not supply them.
+
+### Production configuration
+- Staff sign-in quotas are kept in PostgreSQL rows (`accounts_staffloginthrottle`) with transaction-scoped locks, not in a cache and not in a new external service. This is the approved replacement for the earlier shared-cache wording in the Phase 5.4B Part 1 plan.
+- Set `MEDISA_TRUSTED_PROXY_IPS` to the reverse proxy that connects to Django, and only that proxy. Leave it empty when no proxy sits in front of Django. Staff sign-in quotas otherwise see one shared address behind a proxy.
+
 ## 2026-12-09
 
 ### Added

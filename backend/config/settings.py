@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 from pathlib import Path
+import ipaddress
 import os
 
 from django.core.exceptions import ImproperlyConfigured
@@ -229,6 +230,30 @@ DATABASES = {
     }
 }
 
+
+# Reverse proxies whose X-Forwarded-For header may be trusted. Empty by default:
+# without it, every request is attributed to REMOTE_ADDR. Comma-separated IPs or
+# CIDR ranges, for example "10.0.0.5,172.16.0.0/12". Only list the proxy that
+# connects to Django; never a client-facing address.
+MEDISA_TRUSTED_PROXY_IPS = [
+    entry.strip()
+    for entry in os.getenv("MEDISA_TRUSTED_PROXY_IPS", "").split(",")
+    if entry.strip()
+]
+for _proxy_entry in MEDISA_TRUSTED_PROXY_IPS:
+    try:
+        _proxy_network = ipaddress.ip_network(_proxy_entry, strict=False)
+    except ValueError:
+        _config_errors.append(
+            "MEDISA_TRUSTED_PROXY_IPS must contain only IP addresses or CIDR ranges."
+        )
+        break
+    if _proxy_network.prefixlen == 0:
+        # A /0 entry would trust forwarded headers from every client.
+        _config_errors.append(
+            "MEDISA_TRUSTED_PROXY_IPS must not include every address."
+        )
+        break
 
 # OTP secrets are independent from Django's SECRET_KEY. Keep previous OTP keys
 # available by key ID until all challenges issued under them have expired.
