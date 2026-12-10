@@ -121,7 +121,7 @@ class WarehouseListCreateView(generics.ListCreateAPIView):
             if self.request.method == "POST"
             else "inventory.view_warehouse"
         )
-        return list(_permission(codename))
+        return [permission() for permission in _permission(codename)]
 
 
 class WarehouseDetailView(APIView):
@@ -131,7 +131,7 @@ class WarehouseDetailView(APIView):
             if self.request.method in ("PATCH", "PUT")
             else "inventory.view_warehouse"
         )
-        return list(_permission(codename))
+        return [permission() for permission in _permission(codename)]
 
     def get(self, request, pk):
         warehouse = get_object_or_404(Warehouse, pk=pk)
@@ -404,7 +404,7 @@ class WarehouseTransferListCreateView(generics.ListCreateAPIView):
             if self.request.method == "POST"
             else "inventory.view_warehousetransfer"
         )
-        return list(_permission(codename))
+        return [permission() for permission in _permission(codename)]
 
     def create(self, request, *args, **kwargs):
         serializer = WarehouseTransferCreateSerializer(data=request.data)
@@ -425,7 +425,7 @@ class WarehouseTransferDetailView(APIView):
             if self.request.method == "PATCH"
             else "inventory.view_warehousetransfer"
         )
-        return list(_permission(codename))
+        return [permission() for permission in _permission(codename)]
 
     def get_queryset(self):
         return WarehouseTransfer.objects.select_related(
@@ -466,7 +466,7 @@ class WarehouseTransferLineListCreateView(APIView):
             if self.request.method == "POST"
             else "inventory.view_warehousetransfer"
         )
-        return list(_permission(codename))
+        return [permission() for permission in _permission(codename)]
 
     def get(self, request, transfer_id):
         transfer = get_object_or_404(WarehouseTransfer, pk=transfer_id)
@@ -576,7 +576,7 @@ class WarehouseTransferReceiptListCreateView(APIView):
             if self.request.method == "POST"
             else "inventory.view_warehousetransfer"
         )
-        return list(_permission(codename))
+        return [permission() for permission in _permission(codename)]
 
     def get(self, request, transfer_id):
         transfer = get_object_or_404(WarehouseTransfer, pk=transfer_id)
