@@ -187,7 +187,7 @@ From the `backend` directory, run the full suite with:
 .\.venv\Scripts\python.exe manage_isolated_tests.py test --keepdb
 ```
 
-The latest recorded full-suite verification completed **323 tests successfully**.
+The latest recorded full-suite verification on the Part 5 feature branch completed **604 tests successfully**; Part 6 tests are newly added and still pending execution.
 
 Check model/migration consistency without creating a migration:
 
