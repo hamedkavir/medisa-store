@@ -4,7 +4,7 @@
 
 MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce project for customers in Iran.
 
-**Current status (2026-12-10):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. Phase 5.4B Parts 1–5 are implemented on the sequential administration feature-branch chain; Part 5 was integrated into the Part 4 base branch through PR #6 and passed the full isolated backend suite (**604 tests**) after its audit correction. Part 6 (variants, media, and card-transfer queue APIs) is implemented and locally verified on `phase-5-4b-part6-variants-media-transfer-queue`: the focused regression test and full isolated backend suite passed (**605 tests**). No GitHub Actions run was found for the PR head, so CI status is unavailable. Phase 5.4B is not yet merged into `main`; the dedicated React administration panel remains planned. A complete real-browser end-to-end checkout/payment run is not yet established.
+**Current status (2026-12-10):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. Phase 5.4B Parts 1–5 are implemented on the sequential administration feature-branch chain; Part 5 was integrated into the Part 4 base branch through PR #6 and passed the full isolated backend suite (**604 tests**) after its audit correction. Part 6 (variants, media, and card-transfer queue APIs) is implemented and verified on `phase-5-4b-part6-variants-media-transfer-queue`: the focused regression test and full isolated backend suite passed (**605 tests**), and GitHub Actions passed for both `push` and `pull_request` on PR head `5a9eef7` (Django checks, migration check, and 605 isolated backend tests). Phase 5.4B is not yet merged into `main`; the dedicated React administration panel remains planned. A complete real-browser end-to-end checkout/payment run is not yet established.
 
 The Phase 5.4B administration APIs require active staff status and exact Django permissions. Part 5 endpoints are GET-only; sensitive customer/address responses require durable successful audit and fail closed if auditing fails. See `PLAN.md` and `CHANGELOG.md` for scope and integration status.
 
@@ -53,7 +53,7 @@ Authentication is session-based. The project does not use JWT or bearer-token au
 Not yet complete or not established by current verification:
 
 - Dedicated React staff administration panel.
-- Phase 5.4B Part 6 is implemented and locally verified: the focused regression test and full isolated backend suite passed (**605 tests**); GitHub Actions status for the PR head is unavailable.
+- Phase 5.4B Part 6 is implemented and verified locally and in GitHub Actions: the focused regression test and full isolated backend suite passed (**605 tests**); both CI triggers (`push` and `pull_request`) passed on PR head `5a9eef7`.
 - Full real-browser end-to-end verification of the customer journey through checkout and payment outcomes.
 - Production-selected/configured online payment gateway and live SMS delivery.
 - Production same-origin deployment, shipping charges, taxes, discounts/promotions, and full fulfillment/delivery workflows.
@@ -187,7 +187,7 @@ From the `backend` directory, run the full suite with:
 .\.venv\Scripts\python.exe manage_isolated_tests.py test --keepdb
 ```
 
-The Part 6 feature branch's latest local full-suite verification completed **605 tests successfully** using `manage_isolated_tests.py test -v 2 --keepdb`; the focused regression test for preventing staff from reviewing their own card-transfer receipts also passed. No GitHub Actions run was found for the PR head commit, so no CI result is claimed.
+The Part 6 feature branch's latest local full-suite verification completed **605 tests successfully** using `manage_isolated_tests.py test -v 2 --keepdb`; the focused regression test for preventing staff from reviewing their own card-transfer receipts also passed. GitHub Actions independently passed both `push` and `pull_request` runs for PR head `5a9eef7`: Django system checks passed, the migration check reported `No changes detected`, and all **605 isolated backend tests passed** in 58.315 seconds.
 
 Check model/migration consistency without creating a migration:
 
