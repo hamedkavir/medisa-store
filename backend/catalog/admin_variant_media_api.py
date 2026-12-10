@@ -73,6 +73,15 @@ class AdminVariantUpdateSerializer(serializers.ModelSerializer):
         # SKU is immutable after creation; product ownership is never writable.
         fields = ("name", "price_override_toman")
 
+    def to_internal_value(self, data):
+        forbidden = {"sku", "product", "product_id"} & set(data.keys())
+        if forbidden:
+            raise serializers.ValidationError({
+                field: "این فیلد پس از ایجاد مدل کالا قابل تغییر نیست."
+                for field in sorted(forbidden)
+            })
+        return super().to_internal_value(data)
+
     def update(self, instance, validated_data):
         for field, value in validated_data.items():
             setattr(instance, field, value)
@@ -193,9 +202,11 @@ class AdminVariantMediaSerializer(_AdminMediaReadSerializer):
 
 
 class AdminProductMediaUploadSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(read_only=True)
+
     class Meta:
         model = ProductMedia
-        fields = ("image", "alt_text", "position")
+        fields = ("id", "image", "alt_text", "position")
 
     def create(self, validated_data):
         product = self.context["product"]
@@ -209,9 +220,11 @@ class AdminProductMediaUploadSerializer(serializers.ModelSerializer):
 
 
 class AdminVariantMediaUploadSerializer(serializers.ModelSerializer):
+    id = serializers.UUIDField(read_only=True)
+
     class Meta:
         model = VariantMedia
-        fields = ("image", "alt_text", "position")
+        fields = ("id", "image", "alt_text", "position")
 
     def create(self, validated_data):
         variant = self.context["variant"]
