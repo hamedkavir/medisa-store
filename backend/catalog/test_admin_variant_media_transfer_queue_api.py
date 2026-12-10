@@ -181,7 +181,9 @@ class AdminVariantMediaAPITests(TestCase):
         variant_media.refresh_from_db()
         self.assertFalse(product_media.is_primary)
         self.assertTrue(variant_media.is_primary)
-        registry.refresh_from_db()
+        # The database trigger replaces the registry row when the old
+        # primary flag is cleared and the new media becomes primary.
+        registry = ProductPrimaryMedia.objects.get(product=self.product)
         self.assertIsNone(registry.product_media)
         self.assertEqual(registry.variant_media, variant_media)
         self.assertEqual(
