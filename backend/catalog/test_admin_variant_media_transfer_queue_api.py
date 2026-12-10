@@ -12,7 +12,7 @@ from PIL import Image
 
 from catalog.models import Category, ProductMedia, ProductPrimaryMedia, ProductVariant, VariantMedia, create_product
 from inventory.models import Warehouse
-from orders.models import Order
+from orders.models import Order, OrderItem
 from payments.models import CardTransferSubmission, Payment
 from rest_framework.test import APIClient
 
@@ -221,6 +221,16 @@ class AdminCardTransferQueueAPITests(TestCase):
         self.staff.save(update_fields=("is_staff",))
         self.customer = User.objects.create_user("+989121220012")
         self.warehouse = Warehouse.objects.create(code="P6-WH", name="انبار مرکزی")
+        self.category = Category.objects.create(name="پوشاک صف", slug="clothing-queue-part6")
+        self.product, self.variant = create_product(
+            product_data={
+                "name": "مانتو صف",
+                "slug": "mantou-queue-part6",
+                "base_price_toman": 250000,
+            },
+            first_variant_data={"sku": "MANTOU-QUEUE-P6"},
+            categories=[self.category],
+        )
         self.order = Order.objects.create(
             order_number=610001,
             customer=self.customer,
@@ -237,6 +247,16 @@ class AdminCardTransferQueueAPITests(TestCase):
             postal_code="1234567890",
             subtotal_toman=250000,
             total_toman=250000,
+        )
+        OrderItem.objects.create(
+            order=self.order,
+            product=self.product,
+            variant=self.variant,
+            product_name_snapshot=self.product.name,
+            sku_snapshot=self.variant.sku,
+            quantity=1,
+            unit_price_toman=250000,
+            line_total_toman=250000,
         )
         self.payment = Payment.objects.create(
             order=self.order,
@@ -262,8 +282,9 @@ class AdminCardTransferQueueAPITests(TestCase):
             codename="view_cardtransfersubmission",
         )
         self.staff.user_permissions.add(permission)
-        if hasattr(self.staff, "_perm_cache"):
-            delattr(self.staff, "_perm_cache")
+        for cache_name in ("_perm_cache", "_user_perm_cache", "_group_perm_cache"):
+            if hasattr(self.staff, cache_name):
+                delattr(self.staff, cache_name)
 
     def test_queue_requires_staff_and_exact_view_permission(self):
         url = "/api/v1/admin/card-transfer-submissions/"
@@ -304,7 +325,8 @@ class AdminCardTransferQueueAPITests(TestCase):
         rejected = self.client.get(base + "?review_status=rejected")
         self.assertEqual(rejected.data["count"], 1)
         by_order = self.client.get(base + "?order_number=610001")
-        self.assertEqual(by_order.data["count"], 1)
+        # The order-number filter returns every matching submission, not one row per order.
+        self.assertEqual(by_order.data["count"], 2)
         invalid = self.client.get(base + "?review_status=unknown")
         self.assertEqual(invalid.status_code, 400)
         invalid_order = self.client.get(base + "?order_number=not-a-number")
