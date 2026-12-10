@@ -34,6 +34,8 @@ class AdminOrderListSerializer(serializers.ModelSerializer):
 
 
 class AdminOrderDetailSerializer(AdminOrderListSerializer):
+    cancelled_by_id = serializers.IntegerField(read_only=True, allow_null=True)
+
     class Meta(AdminOrderListSerializer.Meta):
         fields = AdminOrderListSerializer.Meta.fields + (
             "confirmed_at",
