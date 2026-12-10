@@ -9,7 +9,6 @@ from rest_framework import generics, serializers
 from rest_framework.exceptions import ValidationError
 
 from accounts.permissions import staff_permission
-from orders.models import Order
 from payments.models import Payment, PaymentEvent
 
 
