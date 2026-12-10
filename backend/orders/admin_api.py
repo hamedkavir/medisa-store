@@ -98,7 +98,9 @@ class AdminOrderListView(generics.ListAPIView):
             queryset = queryset.filter(payment_method=method)
         customer_id = self.request.query_params.get("customer_id")
         if customer_id:
-            queryset = queryset.filter(customer_id=customer_id)
+            if not customer_id.isdecimal():
+                raise ValidationError({"customer_id": "شناسه مشتری باید عددی باشد."})
+            queryset = queryset.filter(customer_id=int(customer_id))
         order_number = self.request.query_params.get("order_number")
         if order_number:
             if not order_number.isdecimal():
