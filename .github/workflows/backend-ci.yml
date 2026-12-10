@@ -3,11 +3,11 @@ name: MEDISA backend CI
 on:
   pull_request:
     branches:
-      - phase-5-4b-part4-collections-attributes-admin-api
+      - main
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
-      - phase-5-4b-part6-variants-media-transfer-queue
+      - phase-5-4b-part4-collections-attributes-admin-api
   workflow_dispatch:
 
 permissions:
