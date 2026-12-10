@@ -22,6 +22,11 @@ Notable project changes are recorded here in reverse chronological order.
 
 ## Unreleased
 
+### In progress
+- Phase 5.4B Part 6 staff APIs for product variants, product/variant media upload and listing, atomic primary-image selection, and a read-only card-transfer review queue are being implemented on `phase-5-4b-part6-variants-media-transfer-queue`.
+- Part 6 keeps variant SKU/product ownership immutable, prevents deactivation of a product's last active variant, preserves the global one-primary-image-per-product rule across product and variant media, and does not expose private receipt evidence through the queue.
+- Part 6 tests have been added but have not yet been executed. No model or migration change is planned.
+
 ### Added
 - Phase 5.4B Part 1 staff authentication and access-control foundation is committed on the sequential Phase 5.4B feature-branch chain: CSRF-protected session sign-in at `POST /api/v1/auth/staff/login/`, staff access metadata in `GET /api/v1/auth/me/`, the sensitive-customer-data permission and append-only audit, and PostgreSQL-backed sign-in quotas independent of OTP throttling. See the dated Phase 5.4B entry below for current verification/integration status.
 - `MEDISA_TRUSTED_PROXY_IPS` (default empty). Forwarded client addresses are used only when the immediate peer is listed; otherwise `REMOTE_ADDR` is used.
