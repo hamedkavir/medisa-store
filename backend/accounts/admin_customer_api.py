@@ -175,9 +175,12 @@ class AdminCustomerAddressListView(generics.ListAPIView):
             customer=customer,
             context="address_review",
             fields=(
+                "title",
                 "recipient_first_name",
                 "recipient_last_name",
                 "recipient_phone",
+                "province_name",
+                "city_name",
                 "postal_code",
                 "district",
                 "street",
