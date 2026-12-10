@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { lazy, Suspense } from 'react'
 import type { ReactNode } from 'react'
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { RootLayout } from './layouts/RootLayout'
 
 const HomePage = lazy(() => import('@/features/home/HomePage').then((module) => ({ default: module.HomePage })))
@@ -18,6 +18,30 @@ const OrderDetailPage = lazy(() => import('@/features/account/OrdersPage').then(
 const WishlistPage = lazy(() => import('@/features/wishlist/WishlistPage').then((module) => ({ default: module.WishlistPage })))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then((module) => ({ default: module.NotFoundPage })))
 
+const AdminLoginPage = lazy(() =>
+  import('@/features/admin/AdminLoginPage').then((module) => ({
+    default: module.AdminLoginPage,
+  })),
+)
+
+const AdminRoute = lazy(() =>
+  import('@/features/admin/AdminRoute').then((module) => ({
+    default: module.AdminRoute,
+  })),
+)
+
+const AdminLayout = lazy(() =>
+  import('@/features/admin/AdminLayout').then((module) => ({
+    default: module.AdminLayout,
+  })),
+)
+
+const AdminDashboardPage = lazy(() =>
+  import('@/features/admin/AdminDashboardPage').then((module) => ({
+    default: module.AdminDashboardPage,
+  })),
+)
+
 function PageLoading() {
   return (
     <div role="status" className="container-editorial page-shell text-center font-body text-body-md text-on-surface-muted">
@@ -31,6 +55,45 @@ function LazyPage({ children }: { children: ReactNode }) {
 }
 
 export const router = createBrowserRouter([
+  {
+    path: '/admin/login',
+    element: (
+      <LazyPage>
+        <AdminLoginPage />
+      </LazyPage>
+    ),
+  },
+  {
+    path: '/admin',
+    element: (
+      <LazyPage>
+        <AdminRoute />
+      </LazyPage>
+    ),
+    children: [
+      {
+        element: (
+          <LazyPage>
+            <AdminLayout />
+          </LazyPage>
+        ),
+        children: [
+          {
+            index: true,
+            element: (
+              <LazyPage>
+                <AdminDashboardPage />
+              </LazyPage>
+            ),
+          },
+          {
+            path: '*',
+            element: <Navigate to="/admin" replace />,
+          },
+        ],
+      },
+    ],
+  },
   {
     path: '/',
     element: <RootLayout />,

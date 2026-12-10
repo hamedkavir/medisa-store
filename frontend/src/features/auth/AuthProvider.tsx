@@ -79,7 +79,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refreshUser])
 
   useEffect(() => {
-    if (!user || !getGuestToken()) return
+    if (!user || user.is_staff || !getGuestToken()) return
+
     void Promise.allSettled([
       api('/cart/merge/', { method: 'POST' }),
       api('/wishlist/merge/', { method: 'POST' }),
@@ -106,10 +107,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [invalidatePending])
 
   const logout = useCallback(async () => {
+    const wasStaff = user?.is_staff === true
+
     await logoutRequest()
-    clearGuestToken()
+
+    if (!wasStaff) {
+      clearGuestToken()
+    }
+
     clearAuthentication()
-  }, [clearAuthentication])
+  }, [clearAuthentication, user])
 
   const value = useMemo<AuthContextValue>(
     () => ({

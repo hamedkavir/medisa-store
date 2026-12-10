@@ -233,6 +233,52 @@ export async function verifyOtp(
   }
 }
 
+export async function loginStaff(
+  phoneNumber: string,
+  password: string,
+): Promise<AuthenticatedUser> {
+  const response = await postWithCsrf('/staff/login/', {
+    phone_number: phoneNumber,
+    password,
+  })
+
+  if (!response.ok) throw await toAuthApiError(response)
+
+  let data: unknown
+
+  try {
+    data = await response.json()
+  } catch {
+    throw new AuthApiError('Invalid staff login response.', {
+      status: response.status,
+    })
+  }
+
+  if (
+    !isRecord(data) ||
+    typeof data.id !== 'number' ||
+    typeof data.phone_number !== 'string' ||
+    typeof data.phone_verified !== 'boolean' ||
+    data.is_staff !== true ||
+    typeof data.csrfToken !== 'string'
+  ) {
+    throw new AuthApiError('Invalid staff login response.', {
+      status: response.status,
+    })
+  }
+
+  csrfToken = data.csrfToken
+
+  return {
+    id: data.id,
+    phone_number: data.phone_number,
+    first_name: typeof data.first_name === 'string' ? data.first_name : '',
+    last_name: typeof data.last_name === 'string' ? data.last_name : '',
+    phone_verified: data.phone_verified,
+    ...parseAccessFields(data),
+  }
+}
+
 function parseAccessFields(data: Record<string, unknown>): Pick<
   AuthenticatedUser,
   'is_staff' | 'is_superuser' | 'permissions'
