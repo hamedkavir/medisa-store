@@ -27,7 +27,7 @@ from orders.models import CartItem, Order
 from orders.serializers import OrderSerializer
 from orders.services import cancel_order, create_checkout_order
 from payments.gateways import DefiniteGatewayInitiationFailure, GatewayInitiationInProgress, GatewayInitiationUnknown, GatewayUnavailable, VerifiedCallback
-from payments.models import Payment, PaymentEvent
+from payments.models import CardTransferSubmission, Payment, PaymentEvent
 from payments.services import (
     confirm_cod_order,
     create_payment_retry,
@@ -958,9 +958,7 @@ class CommerceFlowTests(TransactionTestCase):
 
                 order = Order.objects.get(pk=order_id)
                 payment = Payment.objects.get(pk=payment_id)
-                submission = __import__(
-                    "payments.models", fromlist=["CardTransferSubmission"]
-                ).CardTransferSubmission.objects.get(pk=submission_id)
+                submission = CardTransferSubmission.objects.get(pk=submission_id)
                 self.assertEqual(order.status, Order.Status.PLACED)
                 self.assertEqual(payment.status, Payment.Status.PENDING_REVIEW)
                 self.assertIsNone(submission.approved)
