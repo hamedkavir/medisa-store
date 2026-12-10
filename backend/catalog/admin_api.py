@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.permissions import staff_permission
-from catalog.models import Brand, Category, Product, ProductVariant, create_product
+from catalog.models import (\n    Attribute, Brand, Category, CategoryAttribute, Product, ProductAttributeValue,\n    ProductVariant, VariantAttributeValue, create_product,\n)
 
 
 class FirstVariantWriteSerializer(serializers.ModelSerializer):
@@ -87,6 +87,30 @@ class AdminProductWriteSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def update(self, instance, validated_data):
         categories = validated_data.pop("categories", None)
+        instance = Product.objects.select_for_update().get(pk=instance.pk)
+        if categories is not None:
+            value_attribute_ids = set(
+                ProductAttributeValue.objects.filter(product=instance)
+                .values_list("attribute_id", flat=True)
+            )
+            value_attribute_ids.update(
+                VariantAttributeValue.objects.filter(variant__product=instance)
+                .values_list("attribute_id", flat=True)
+            )
+            supported_ids = set(
+                CategoryAttribute.objects.filter(
+                    category__in=categories,
+                    attribute_id__in=value_attribute_ids,
+                ).values_list("attribute_id", flat=True).distinct()
+            )
+            unsupported_ids = value_attribute_ids - supported_ids
+            if unsupported_ids:
+                raise serializers.ValidationError({
+                    "categories": (
+                        "تغییر دسته‌بندی مجاز نیست؛ برخی مقادیر ویژگی محصول یا مدل "
+                        "پس از این تغییر دیگر دسته‌بندی پشتیبان نخواهند داشت."
+                    )
+                })
         for field, value in validated_data.items():
             setattr(instance, field, value)
         instance.save()
