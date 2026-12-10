@@ -2,10 +2,28 @@
 
 Notable project changes are recorded here in reverse chronological order.
 
+## 2026-12-10
+
+### Added
+- Phase 5.4B Part 5 customer, address, order, and payment administration APIs: read-only list/detail endpoints, customer address/order views, order items/events, and payment events.
+- Exact active-staff and Django model-permission enforcement across the new endpoints.
+- Durable audit-before-disclosure for sensitive customer/address fields, with fail-closed behavior when audit persistence fails.
+
+### Security and scope
+- Part 5 endpoints are GET-only; no create/update/delete, status mutation, refund, or payment action was added.
+- Administration serializers omit OTP/digest/key material, idempotency keys, gateway references, redirect URLs, and private payment evidence.
+- No model or migration files changed in Part 5; no production migration or primary-database operation was performed.
+
+### Verification and integration
+- Full isolated backend suite: **604 tests passed** after the address-audit correction, using `manage_isolated_tests.py test -v 2 --keepdb`.
+- Code review found no blocking issue.
+- Part 5 is committed on `phase-5-4b-part5-customer-order-payment-admin-api`, based on `phase-5-4b-part4-collections-attributes-admin-api`. It remains unmerged pending independent integration review.
+- The dedicated React administration panel remains planned; this part delivers backend read-only administration APIs only.
+
 ## Unreleased
 
 ### Added
-- Phase 5.4B Part 1 (uncommitted, unverified at runtime): staff password sign-in at `POST /api/v1/auth/staff/login/` (CSRF-protected, session-based, generic failures); `is_staff`, `is_superuser` and effective `permissions` in `GET /api/v1/auth/me/`; the `accounts.view_sensitive_customer_data` permission; an append-only sensitive-data access audit; and PostgreSQL-backed staff sign-in quotas (5 failed attempts per phone per 15 minutes, 20 per client IP per hour), independent of OTP throttling.
+- Phase 5.4B Part 1 staff authentication and access-control foundation is committed on the sequential Phase 5.4B feature-branch chain: CSRF-protected session sign-in at `POST /api/v1/auth/staff/login/`, staff access metadata in `GET /api/v1/auth/me/`, the sensitive-customer-data permission and append-only audit, and PostgreSQL-backed sign-in quotas independent of OTP throttling. See the dated Phase 5.4B entry below for current verification/integration status.
 - `MEDISA_TRUSTED_PROXY_IPS` (default empty). Forwarded client addresses are used only when the immediate peer is listed; otherwise `REMOTE_ADDR` is used.
 
 ### Changed
