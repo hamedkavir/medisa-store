@@ -11,7 +11,7 @@ from django.utils import timezone
 from PIL import Image
 
 from catalog.models import Category, ProductMedia, ProductPrimaryMedia, ProductVariant, VariantMedia, create_product
-from inventory.models import Warehouse
+from inventory.models import InventoryBalance, InventoryReservation, Warehouse
 from orders.models import Order, OrderItem
 from payments.models import CardTransferSubmission, Payment
 from rest_framework.test import APIClient
@@ -248,7 +248,7 @@ class AdminCardTransferQueueAPITests(TestCase):
             subtotal_toman=250000,
             total_toman=250000,
         )
-        OrderItem.objects.create(
+        order_item = OrderItem.objects.create(
             order=self.order,
             product=self.product,
             variant=self.variant,
@@ -257,6 +257,18 @@ class AdminCardTransferQueueAPITests(TestCase):
             quantity=1,
             unit_price_toman=250000,
             line_total_toman=250000,
+        )
+        balance = InventoryBalance.objects.create(
+            warehouse=self.warehouse,
+            product_variant=self.variant,
+            sellable_quantity=1,
+        )
+        InventoryReservation.objects.create(
+            order_item=order_item,
+            balance=balance,
+            quantity=1,
+            expires_at=timezone.now() + timedelta(hours=1),
+            idempotency_key=uuid.uuid4(),
         )
         self.payment = Payment.objects.create(
             order=self.order,
