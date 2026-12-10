@@ -65,6 +65,16 @@ class InventoryAdminAPITests(APITestCase):
                 codename=codename,
             )
             user.user_permissions.add(permission)
+        self.clear_permission_cache(user)
+
+    def clear_permission_cache(self, user):
+        for cache_name in (
+            "_perm_cache",
+            "_user_perm_cache",
+            "_group_perm_cache",
+        ):
+            if hasattr(user, cache_name):
+                delattr(user, cache_name)
 
     def authenticate(self, user):
         self.client.force_authenticate(user=user)
@@ -103,6 +113,7 @@ class InventoryAdminAPITests(APITestCase):
             )
         )
         self.staff.groups.add(group)
+        self.clear_permission_cache(self.staff)
         InventoryBalance.objects.create(
             warehouse=self.source,
             product_variant=self.variant,

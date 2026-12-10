@@ -399,7 +399,7 @@ class WarehouseTransferListCreateView(generics.ListCreateAPIView):
 
     def get_permissions(self):
         codename = (
-            "inventory.change_warehousetransfer"
+            "inventory.add_warehousetransfer"
             if self.request.method == "POST"
             else "inventory.view_warehousetransfer"
         )
@@ -458,7 +458,7 @@ class WarehouseTransferDetailView(APIView):
 class WarehouseTransferLineListCreateView(APIView):
     def get_permissions(self):
         codename = (
-            "inventory.add_warehousetransfer"
+            "inventory.change_warehousetransfer"
             if self.request.method == "POST"
             else "inventory.view_warehousetransfer"
         )
