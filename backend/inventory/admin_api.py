@@ -32,6 +32,7 @@ from inventory.services import (
     record_stock_movement,
     remove_transfer_line,
     update_transfer_line,
+    update_warehouse_transfer,
 )
 
 
@@ -450,8 +451,11 @@ class WarehouseTransferDetailView(APIView):
             allow_blank=True, max_length=5000
         )
         serializer.is_valid(raise_exception=True)
-        transfer.notes = serializer.validated_data["notes"]
-        transfer.save(update_fields=("notes", "updated_at"))
+        transfer = _service_call(
+            update_warehouse_transfer,
+            transfer_id=transfer.pk,
+            notes=serializer.validated_data["notes"],
+        )
         return Response(WarehouseTransferReadSerializer(transfer).data)
 
 
