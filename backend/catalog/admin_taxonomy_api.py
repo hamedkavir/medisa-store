@@ -95,14 +95,14 @@ class CollectionProductSerializer(serializers.ModelSerializer):
         fields = ("id", "product_id", "product_name", "product_slug", "position", "sku_list")
 
     def get_sku_list(self, obj):
-        return list(obj.product.variants.order_by("sku").values_list("sku", flat=True))
+        return [variant.sku for variant in obj.product.variants.all()]
 
 
 class CollectionProductCreateSerializer(serializers.Serializer):
     product_id = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all(), source="product")
     position = serializers.IntegerField(min_value=0, required=False, default=0)
 
-    def validate_product(self, product):
+    def validate_product_id(self, product):
         collection = self.context["collection"]
         if ProductCollection.objects.filter(collection=collection, product=product).exists():
             raise serializers.ValidationError("این محصول قبلاً به مجموعه اضافه شده است.")
@@ -331,14 +331,32 @@ def _attribute_has_values(attribute_id):
 
 
 def _ensure_category_attribute_can_be_detached(category, attribute):
-    product_ids = Product.objects.filter(
+    affected = Product.objects.filter(
         category_links__category=category
     ).filter(
         Q(attribute_values__attribute=attribute)
         | Q(variants__attribute_values__attribute=attribute)
-    ).values_list("pk", flat=True).distinct()
+    )
+    product_ids = list(affected.values_list("pk", flat=True).distinct())
+    # Coordinate with the product-category update API, which takes the same
+    # parent-row lock before changing category links.
+    list(
+        Product.objects.select_for_update()
+        .filter(pk__in=product_ids)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    product_ids = list(
+        Product.objects.filter(
+            pk__in=product_ids,
+            category_links__category=category,
+        ).filter(
+            Q(attribute_values__attribute=attribute)
+            | Q(variants__attribute_values__attribute=attribute)
+        ).values_list("pk", flat=True).distinct()
+    )
 
-    for product_id in product_ids.iterator():
+    for product_id in product_ids:
         other_category_supports_attribute = CategoryAttribute.objects.filter(
             attribute=attribute,
             category__product_links__product_id=product_id,
