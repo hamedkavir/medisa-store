@@ -955,6 +955,8 @@ class AdminProductAPITests(TestCase):
         )
         self.grant(self.staff, "change_product")
         self.grant(self.staff, "delete_product")
+        # The detail view checks view permission before rejecting unsupported methods.
+        self.grant(self.staff, "view_product")
         self.authenticate(self.staff)
 
         response = self.client.delete(f"/api/v1/admin/catalog/products/{product.pk}/")
