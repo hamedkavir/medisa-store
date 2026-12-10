@@ -79,7 +79,6 @@ class AdminVariantReadSerializer(serializers.ModelSerializer):
 
 
 class AdminProductVariantListCreateView(generics.ListCreateAPIView):
-    parser_classes = (MultiPartParser, FormParser)
 
     def get_permissions(self):
         codename = (
@@ -134,10 +133,23 @@ class AdminProductVariantDeactivateView(APIView):
     permission_classes = (staff_permission("catalog.change_productvariant"),)
 
     def post(self, request, pk):
-        variant = get_object_or_404(ProductVariant.objects.select_related("product"), pk=pk)
-        if variant.is_active:
-            variant.is_active = False
-            variant.save(update_fields=("is_active", "updated_at"))
+        with transaction.atomic():
+            variant = get_object_or_404(
+                ProductVariant.objects.select_related("product").select_for_update(),
+                pk=pk,
+            )
+            Product.objects.select_for_update().get(pk=variant.product_id)
+            if variant.is_active:
+                another_active = ProductVariant.objects.filter(
+                    product_id=variant.product_id,
+                    is_active=True,
+                ).exclude(pk=variant.pk).exists()
+                if not another_active:
+                    raise ValidationError(
+                        "آخرین مدل فعال محصول قابل غیرفعال‌سازی نیست."
+                    )
+                variant.is_active = False
+                variant.save(update_fields=("is_active", "updated_at"))
         return Response(AdminVariantReadSerializer(variant).data)
 
 
