@@ -4,7 +4,7 @@
 
 MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce project for customers in Iran.
 
-**Current status (2026-12-10):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. Phase 5.4B Parts 1–5 are implemented on the sequential administration feature-branch chain; Part 5 was integrated into the Part 4 base branch through PR #6 and passed the full isolated backend suite (**604 tests**) after its audit correction. Part 6 (variants, media, and card-transfer queue APIs) is under implementation on `phase-5-4b-part6-variants-media-transfer-queue` and has not yet been verified. Phase 5.4B is not yet merged into `main`; the dedicated React administration panel remains planned. A complete real-browser end-to-end checkout/payment run is not yet established.
+**Current status (2026-12-10):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. Phase 5.4B Parts 1–5 are implemented on the sequential administration feature-branch chain; Part 5 was integrated into the Part 4 base branch through PR #6 and passed the full isolated backend suite (**604 tests**) after its audit correction. Part 6 (variants, media, and card-transfer queue APIs) is implemented and locally verified on `phase-5-4b-part6-variants-media-transfer-queue`: the focused regression test and full isolated backend suite passed (**605 tests**). No GitHub Actions run was found for the PR head, so CI status is unavailable. Phase 5.4B is not yet merged into `main`; the dedicated React administration panel remains planned. A complete real-browser end-to-end checkout/payment run is not yet established.
 
 The Phase 5.4B administration APIs require active staff status and exact Django permissions. Part 5 endpoints are GET-only; sensitive customer/address responses require durable successful audit and fail closed if auditing fails. See `PLAN.md` and `CHANGELOG.md` for scope and integration status.
 
@@ -53,7 +53,7 @@ Authentication is session-based. The project does not use JWT or bearer-token au
 Not yet complete or not established by current verification:
 
 - Dedicated React staff administration panel.
-- Phase 5.4B Part 6 implementation and verification; the current feature branch adds variant/media and card-transfer queue APIs, but its tests have not yet been run.
+- Phase 5.4B Part 6 is implemented and locally verified: the focused regression test and full isolated backend suite passed (**605 tests**); GitHub Actions status for the PR head is unavailable.
 - Full real-browser end-to-end verification of the customer journey through checkout and payment outcomes.
 - Production-selected/configured online payment gateway and live SMS delivery.
 - Production same-origin deployment, shipping charges, taxes, discounts/promotions, and full fulfillment/delivery workflows.
@@ -77,7 +77,7 @@ The versioned API is under `/api/v1/`. The following endpoint groups are impleme
 
 Customer address ownership is derived from the authenticated session, never from request data. The address model stores a City foreign key; Province is derived through City. Address fields include district and street.
 
-**Administration boundary:** the sequential Phase 5.4B feature-branch chain contains the staff API work for catalog/taxonomy, inventory/transfers, customer/order/payment reads, and (under implementation) variants/media/card-transfer queue. These changes are not yet merged into `main`, and Part 6 has not yet been verified. The React staff administration panel, review moderation (blocked on missing domain foundations), and dashboard/reporting APIs remain outside the completed scope.
+**Administration boundary:** the sequential Phase 5.4B feature-branch chain contains the staff API work for catalog/taxonomy, inventory/transfers, customer/order/payment reads, and variants/media/card-transfer queue. These changes are not yet merged into `main`; Part 6 has passed local isolated verification (**605 tests**). The React staff administration panel, review moderation (blocked on missing domain foundations), and dashboard/reporting APIs remain outside the completed scope. The React staff administration panel, review moderation (blocked on missing domain foundations), and dashboard/reporting APIs remain outside the completed scope.
 
 ## Repository layout
 
@@ -187,7 +187,7 @@ From the `backend` directory, run the full suite with:
 .\.venv\Scripts\python.exe manage_isolated_tests.py test --keepdb
 ```
 
-The latest recorded full-suite verification on the Part 5 feature branch completed **604 tests successfully**; Part 6 tests are newly added and still pending execution.
+The Part 6 feature branch's latest local full-suite verification completed **605 tests successfully** using `manage_isolated_tests.py test -v 2 --keepdb`; the focused regression test for preventing staff from reviewing their own card-transfer receipts also passed. No GitHub Actions run was found for the PR head commit, so no CI result is claimed.
 
 Check model/migration consistency without creating a migration:
 
