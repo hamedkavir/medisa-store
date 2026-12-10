@@ -1,6 +1,6 @@
 """Staff-only collection and attribute administration API."""
 
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 
@@ -19,7 +19,6 @@ from catalog.models import (
     Product,
     ProductAttributeValue,
     ProductCollection,
-    ProductVariant,
     VariantAttributeValue,
 )
 
@@ -326,13 +325,6 @@ class CategoryAttributeListCreateView(generics.ListCreateAPIView):
 
     def perform_create(self, serializer):
         serializer.save(category=self.get_category())
-
-
-def _attribute_has_values(attribute_id):
-    return (
-        ProductAttributeValue.objects.filter(attribute_id=attribute_id).exists()
-        or VariantAttributeValue.objects.filter(attribute_id=attribute_id).exists()
-    )
 
 
 def _ensure_category_attribute_can_be_detached(category, attribute):
