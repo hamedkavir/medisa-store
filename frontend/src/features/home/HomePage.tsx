@@ -9,12 +9,6 @@ import { ProductRail } from '@/features/home/components/ProductRail'
 import { ResilientImage } from '@/shared/ui/ResilientImage'
 import { cn } from '@/shared/lib/cn'
 
-const DESKTOP_HERO_IMAGE =
-  'https://lh3.googleusercontent.com/aida/ALJJyrAPk-beesO-7p9Qvwc-rHEDVioU4jFXVZ0MgprqvdhgZxnzdn7w8MSyPPQL3FFctoteq6gT649RAHiJVrfxG5fw-udJvRvYYBcuKLbXTYNaGGyIkU81qqPZVGDLWkd_IRUfSg4pNDdKRXUkmr-3F850XtKGNmOjwLXVdrnhRirytfe3kvf3xIdqTWkaAX8yaI_haccpUay42May2wmUa-ILYHYzOEy66gjFiyZzxsPM1Ow2pGSOlVKp'
-const MOBILE_HERO_IMAGE =
-  'https://lh3.googleusercontent.com/aida/ALJJyrAU9h0DvZp2NNhNGao9xB3cjgwIO59j7nQyrwj40Lf6eEqRYMXZgdpFF_LW4AuKHyFpbJDaRpyq5ES01ZtS7Ccpsy4NXtCUyvgsy6ZNpP1lcPecr-4Z0jrP0QptIsSFk_lSmEbUBvUe9152TX58xa2kKtNiM8rxkQdgEZBGIuGHB63gw_d7HniUx43MvPVIsExOVtRDjP7ANSr-OYR0ifx4wrcetcUvSTM__s3tmFGW-bCD6Qw'
-const SEASONAL_IMAGE =
-  'https://lh3.googleusercontent.com/aida/ALJJyrC0OsiTJ5RxqNyfW3t2dPP8gejGk0XJXFs6WmdACFHXRydVTKey6rwv7rjmmc6XBi56vMMW2BZehgiob9o_sjCWOcisvARt1ugUbWScg-aL2Duum55sdfB26Z5_nUvJE4pHgIqclq6gzPkNNEPMcg9M5_gJzi1nXydc1OPdhKtlki9eTx5q5dP3ECsMjO-v6sW6qkPlPPxBvveSN8eXzaZs3VqkgERKawk0ifxQ-85O3Jc3tfycy6-aZJRsnHk'
 
 type HomeProduct = CatalogProduct & {
   category?: { label: string; group?: string }
@@ -131,8 +125,12 @@ export function HomePage() {
     }
   }, [categories])
 
-  const newArrivals = products.slice(0, 4)
-  const moreProducts = products.slice(4, 8)
+  const newArrivals = products.slice(0, 5)
+  const moreProducts = products.slice(5, 9)
+  const seasonalImage = products[5]?.image ?? products[1]?.image ?? products[0]?.image ?? null
+  const featuredCategories = categories
+    .filter((category) => (categoryProducts[category.slug]?.length ?? 0) > 0)
+    .slice(0, 2)
 
   const categoryItems = categories.map((category) => ({
     ...category,
@@ -147,7 +145,7 @@ export function HomePage() {
       <section className="overflow-hidden border-b border-outline-variant bg-[#F4EFE8]">
         <div className="container-editorial grid items-center gap-gutter-lg py-gutter-lg sm:py-section lg:grid-cols-2 lg:gap-section-lg lg:py-section-lg">
           <div className="order-2 flex flex-col items-start gap-gutter-md lg:order-1 lg:py-gutter-xl">
-            <span className="eyebrow">MEDISA / SPRING &amp; SUMMER</span>
+            <span className="eyebrow">MEDISA / NEW SEASON</span>
             <h1 className="editorial-title text-display-lg-mobile leading-tight text-on-surface sm:text-headline-lg lg:text-display-lg">
               استایل تو،
               <br />
@@ -171,35 +169,65 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="order-1 lg:order-2">
-            <div className="relative mx-auto aspect-[3/4] w-full max-w-[440px] overflow-hidden border border-outline-variant bg-surface-container-high lg:aspect-[16/10] lg:max-w-none">
-              <ResilientImage
-                src={DESKTOP_HERO_IMAGE}
-                alt="کالکشن شال، کیف و کلاه مدیسا"
-                fit="cover"
-                className="hidden lg:block"
-                containerClassName="hidden lg:flex"
-              />
-              <ResilientImage
-                src={MOBILE_HERO_IMAGE}
-                alt="استایل تو، امضای تو — مدیسا"
-                fit="cover"
-                className="lg:hidden"
-                containerClassName="lg:hidden"
-              />
-              <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-gutter-md bg-gradient-to-t from-black/65 to-transparent p-gutter-md pt-20 text-white sm:p-gutter-lg sm:pt-24">
-                <div>
-                  <span className="font-label text-label-sm text-white/80">کالکشن بهار و تابستان</span>
-                  <p className="mt-1 font-title text-title-lg sm:text-headline-md">
-                    شال، کیف و کلاه
-                  </p>
-                </div>
-                <span dir="ltr" className="font-brand text-brand-wordmark-mobile tracking-widest text-white/90">
-                  MEDISA
-                </span>
-              </div>
+          <div className="order-1 grid grid-cols-[0.82fr_1.18fr] gap-gutter-sm lg:order-2">
+            <div className="grid gap-gutter-sm">
+              {[products[1], products[2]].map((product, index) => (
+                <Link
+                  key={product?.id ?? index}
+                  to={product ? `/product/${product.slug}` : '/catalog'}
+                  className="group relative block aspect-[4/5] overflow-hidden bg-surface-container"
+                >
+                  <ResilientImage
+                    src={product?.image ?? null}
+                    alt={product?.title ?? 'محصولات مدیسا'}
+                    fit="cover"
+                    className="transition-transform duration-700 group-hover:scale-105"
+                  />
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 to-transparent p-gutter-sm pt-10 font-title text-title-sm text-white">
+                    {product?.title ?? 'کالکشن مدیسا'}
+                  </span>
+                </Link>
+              ))}
             </div>
+            <Link
+              to={products[0] ? `/product/${products[0].slug}` : '/catalog'}
+              className="group relative block aspect-[3/4] overflow-hidden bg-surface-container sm:aspect-[4/5] lg:aspect-auto"
+            >
+              <ResilientImage
+                src={products[0]?.image ?? null}
+                alt={products[0]?.title ?? 'کالکشن جدید مدیسا'}
+                fit="cover"
+                className="transition-transform duration-700 group-hover:scale-105"
+              />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent p-gutter-md pt-20 text-white sm:p-gutter-lg">
+                <span className="font-brand text-label-sm tracking-widest text-white/80">MEDISA / NEW SEASON</span>
+                <p className="mt-2 font-title text-title-lg sm:text-headline-md">
+                  انتخابی برای امضای استایل تو
+                </p>
+              </div>
+            </Link>
           </div>
+        </div>
+      </section>
+
+      <section aria-label="مزایای خرید از مدیسا" className="border-b border-outline-variant bg-surface-white">
+        <div className="container-editorial grid grid-cols-2 gap-gutter-sm py-gutter-md sm:grid-cols-4 sm:gap-gutter-md">
+          {[
+            { title: 'ارسال سریع سراسری', description: 'تحویل سفارش در سراسر ایران', icon: '↗' },
+            { title: 'ضمانت تعویض ۷ روزه', description: 'خرید با خیال آسوده', icon: '✓' },
+            { title: 'پرداخت امن', description: 'پرداخت مطمئن و آسان', icon: '◈' },
+            { title: 'پشتیبانی مشتریان', description: 'همراهت در مسیر خرید', icon: '♡' },
+          ].map((item) => (
+            <div key={item.title} className="flex items-center gap-gutter-sm py-gutter-xs">
+              <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-dusty-pink-tint font-label text-label-md text-dusty-pink-deep">
+                {item.icon}
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-label text-label-sm text-on-surface">{item.title}</span>
+                <span className="font-body text-[11px] text-on-surface-muted">{item.description}</span>
+              </span>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -307,8 +335,8 @@ export function HomePage() {
         <div className="grid overflow-hidden border border-outline-variant bg-[#F4EFE8] lg:grid-cols-2">
           <div className="relative order-1 aspect-[16/9] overflow-hidden bg-surface-container lg:order-2 lg:aspect-auto lg:min-h-[360px]">
             <ResilientImage
-              src={SEASONAL_IMAGE}
-              alt="کالکشن فصلی شال، کیف و کلاه مدیسا"
+              src={seasonalImage}
+              alt="منتخبی از محصولات مدیسا"
               fit="cover"
               className="absolute inset-0"
               containerClassName="absolute inset-0"
@@ -349,6 +377,20 @@ export function HomePage() {
           </div>
         </section>
       ) : null}
+
+      {featuredCategories.map((category) => (
+        <section key={category.id} className="border-y border-outline-variant bg-surface-white">
+          <div className="container-editorial py-section lg:py-section-lg">
+            <SectionHeading
+              eyebrow="SHOP BY CATEGORY"
+              title={category.name}
+              actionLabel="مشاهده همه"
+              actionTo={`/catalog?group=${encodeURIComponent(category.slug)}`}
+            />
+            <ProductRail products={categoryProducts[category.slug] ?? []} />
+          </div>
+        </section>
+      ))}
 
       <section id="brand-story" className="bg-primary py-section text-on-primary lg:py-section-lg">
         <div className="container-editorial grid gap-gutter-lg lg:grid-cols-12 lg:items-center">
