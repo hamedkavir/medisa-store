@@ -4,6 +4,16 @@ Notable project changes are recorded here in reverse chronological order.
 
 ## 2026-12-10
 
+### Phase 5.4C — Admin Foundation (PR #9)
+
+- Merged the initial React staff administration foundation into `main` through PR #9 (merge commit `9cbf2c9`).
+- Added `/admin/login`, a protected `/admin` route with session-aware staff checks, a separate Persian RTL administration layout, and an initial dashboard.
+- Kept the administration layout separate from the storefront layout. Staff authentication does not merge or overwrite guest cart identity; customer session and storefront behavior remain separate.
+- Operator-reported manual browser verification covered staff login/dashboard/logout, protected-route behavior after logout, customer denial from `/admin`, continued storefront/catalog/cart operation, and customer session persistence after refresh.
+- Operator-reported frontend lint, production build, and diff checks passed.
+- No backend, model, migration, database, or authentication-architecture changes were made in PR #9. No CI result is claimed here.
+
+
 ### Added
 - Phase 5.4B Part 5 customer, address, order, and payment administration APIs: read-only list/detail endpoints, customer address/order views, order items/events, and payment events.
 - Exact active-staff and Django model-permission enforcement across the new endpoints.

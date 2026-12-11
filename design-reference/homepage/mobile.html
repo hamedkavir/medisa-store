@@ -1,0 +1,315 @@
+<!DOCTYPE html><html lang="fa" dir="rtl"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MEDISA (مدیسا) — موبایل</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="5a8efbff76407905===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#272727',
+        'on-primary': '#FFFFFF',
+        'warm-ivory': '#F4EFE8',
+        'dusty-pink': '#D6A6A6',
+        'on-dusty-pink': '#2F1314',
+        'dusty-pink-tint': '#FFEDEC',
+        'dusty-pink-deep': '#613D3E',
+        'soft-sage': '#A9B7A1',
+        'on-soft-sage': '#131E10',
+        'soft-sage-tint': '#E7F5DD',
+        'soft-sage-deep': '#283424',
+        'surface': '#F4EFE8',
+        'on-surface': '#272727',
+        'on-surface-muted': '#615E59',
+        'surface-white': '#FFFFFF',
+        'on-surface-white': '#272727',
+        'surface-container-low': '#FFFBFB',
+        'surface-container': '#F5F0E9',
+        'surface-container-high': '#E7E2DB',
+        'outline': '#7A7771',
+        'outline-variant': '#CAC6BF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFDAD6',
+        'on-error-container': '#410002',
+        'success': '#283424',
+        'on-success': '#FFFFFF',
+        'success-container': '#E7F5DD',
+        'on-success-container': '#131E10',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '2px',
+        'DEFAULT': '4px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'section-lg': '64px',
+        'page-margin': '24px',
+        'page-margin-mobile': '16px',
+      },
+      fontFamily: {
+        'brand': ['"Baskervville"', 'sans-serif'],
+        'display': ['"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazirmatn"', 'sans-serif'],
+        'title': ['"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazirmatn"', 'sans-serif'],
+      },
+      fontSize: {
+        'brand-wordmark': ['28px', { lineHeight: '32px', letterSpacing: '3px', fontWeight: '400' }],
+        'brand-wordmark-mobile': ['22px', { lineHeight: '28px', letterSpacing: '2.5px', fontWeight: '400' }],
+        'display-lg': ['44px', { lineHeight: '56px', letterSpacing: '0px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '38px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '44px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Baskervville:ital@0;1&amp;family=Vazirmatn:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col pb-20">
+
+    <!-- Compact Mobile Announcement -->
+    <div class="bg-primary text-on-primary py-gutter-xs px-page-margin-mobile text-center">
+      <p data-design-text-token="label-sm" class="font-label text-label-sm">ارسال رایگان سفارش‌های بالای ۲ میلیون تومان</p>
+    </div>
+
+    <!-- Compact Mobile Header -->
+    <header class="sticky top-0 z-30 bg-surface-white border-b border-outline-variant">
+      <div class="px-page-margin-mobile h-14 flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-xs">
+          <button type="button" aria-label="منو" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+          <button type="button" aria-label="جستجو" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">search</span>
+          </button>
+        </div>
+
+        <a href="#top" class="flex items-center">
+          <span data-component-id="typography-brand" data-component-type="typography" data-component-variant="brand" data-design-text-token="brand-wordmark-mobile" class="font-brand text-brand-wordmark-mobile text-on-surface uppercase tracking-widest" dir="ltr">MEDISA</span>
+        </a>
+
+        <div class="flex items-center gap-gutter-xs">
+          <button type="button" aria-label="علاقه‌مندی‌ها" class="inline-flex items-center justify-center w-9 h-9 rounded-full text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">favorite</span>
+          </button>
+          <button type="button" aria-label="سبد خرید (۲ کالا)" class="relative inline-flex items-center justify-center w-9 h-9 rounded-full text-on-surface">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shopping_bag</span>
+            <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" aria-hidden="true" class="absolute top-0 left-0 inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-primary text-on-primary tabular-nums">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">۲</span>
+            </span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Mobile Content -->
+    <main class="flex-1 flex flex-col gap-gutter-xl">
+
+      <!-- Mobile Hero -->
+      <section class="px-page-margin-mobile pt-gutter-md">
+        <div class="bg-surface-white border border-outline-variant rounded-sm overflow-hidden">
+          <div class="relative aspect-[3/4] bg-surface-container">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAU9h0DvZp2NNhNGao9xB3cjgwIO59j7nQyrwj40Lf6eEqRYMXZgdpFF_LW4AuKHyFpbJDaRpyq5ES01ZtS7Ccpsy4NXtCUyvgsy6ZNpP1lcPecr-4Z0jrP0QptIsSFk_lSmEbUBvUe9152TX58xa2kKtNiM8rxkQdgEZBGIuGHB63gw_d7HniUx43MvPVIsExOVtRDjP7ANSr-OYR0ifx4wrcetcUvSTM__s3tmFGW-bCD6Qw" alt="استایل تو، امضای تو — مدیسا" class="w-full h-full object-cover" data-stitch-original-src="dadf2ba2d9565f55===../../images/hero_mobile.jpg">
+            <span data-component-id="badge-sage" data-component-type="badge" data-component-variant="success" class="absolute top-gutter-md right-gutter-md inline-flex items-center px-gutter-sm py-gutter-xs rounded-sm bg-soft-sage text-on-soft-sage">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">کالکشن بهار و تابستان</span>
+            </span>
+          </div>
+          <div class="p-gutter-md flex flex-col gap-gutter-sm">
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-on-surface-white">
+              استایل تو، امضای تو
+            </h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-muted text-pretty">
+              کالکشن شال‌های ابریشم و کتان، کیف‌های چرم مینیمال و کلاه‌های دست‌ساز مدیسا.
+            </p>
+            <a href="#new-arrivals" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary px-gutter-lg py-gutter-md rounded-sm mt-gutter-xs">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">مشاهده کالکشن جدید</span>
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile Categories (Horizontal Scrollable Pills) -->
+      <section class="flex flex-col gap-gutter-sm">
+        <div class="px-page-margin-mobile flex items-center justify-between">
+          <h2 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-on-surface">دسته‌بندی‌ها</h2>
+          <a href="#all-categories" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted">مشاهده همه</a>
+        </div>
+        <div class="px-page-margin-mobile flex items-center gap-gutter-sm overflow-x-auto pb-gutter-xs">
+          <a href="#cat-silk-shawl" class="shrink-0 bg-primary text-on-primary rounded-sm px-gutter-md py-gutter-sm font-label text-label-lg">شال حریر</a>
+          <a href="#cat-cotton-shawl" class="shrink-0 bg-surface-white border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-label text-label-lg text-on-surface-white">شال کتان</a>
+          <a href="#cat-scarf" class="shrink-0 bg-surface-white border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-label text-label-lg text-on-surface-white">روسری</a>
+          <a href="#cat-crossbody" class="shrink-0 bg-surface-white border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-label text-label-lg text-on-surface-white">کیف دوشی</a>
+          <a href="#cat-handbag" class="shrink-0 bg-surface-white border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-label text-label-lg text-on-surface-white">کیف دستی</a>
+          <a href="#cat-fedora" class="shrink-0 bg-surface-white border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-label text-label-lg text-on-surface-white">کلاه فدورا</a>
+          <a href="#cat-straw" class="shrink-0 bg-surface-white border border-outline-variant rounded-sm px-gutter-md py-gutter-sm font-label text-label-lg text-on-surface-white">کلاه حصیری</a>
+        </div>
+      </section>
+
+      <!-- Mobile New Arrivals (2-Column Grid) -->
+      <section id="new-arrivals" class="px-page-margin-mobile flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 data-design-text-token="headline-lg-mobile" class="font-headline text-headline-lg-mobile text-on-surface">جدیدترین‌ها</h2>
+          <a href="#catalog" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-muted inline-flex items-center gap-gutter-xs">
+            <span>همه</span>
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">arrow_back</span>
+          </a>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-sm items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-white border border-outline-variant rounded-sm overflow-hidden flex flex-col h-full">
+            <div class="relative aspect-[3/4] bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrD4-lbvfrZE6sUwEufEZcod9eoboHZ9U4Fgs27D14gA8Unx4As70p6wMejqTMPLgcbRGDiyv47A-Pk9b_70Dy5CH_o3gg2-5v_kiF-22KRo2KjnJWQdMeChb35Og-r9OVC-libJqmH7MCBs-VCNl9KzdeaS5WSoLuoWoVdtyeLr9jWiiQu1UqFahdzf7SkHCCXULfvvwcKtbW8czKcUh1ffjr1kzMWFg5xBsMHjWloQNTXsKs7B6e1EXkg" alt="شال حریر و کتان آوین" class="w-full h-full object-cover" data-stitch-original-src="671af64b48f5b1e7===../../images/prod_manto_beige.jpg">
+              <span data-design-text-token="label-sm" class="absolute top-gutter-xs right-gutter-xs bg-soft-sage text-on-soft-sage px-gutter-xs py-gutter-xs rounded-sm font-label text-label-sm">جدید</span>
+            </div>
+            <div class="p-gutter-sm flex flex-col justify-between flex-1 gap-gutter-xs">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-white">شال حریر و کتان آوین</h3>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-white tabular-nums">۹۸۰,۰۰۰ تومان</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-white border border-outline-variant rounded-sm overflow-hidden flex flex-col h-full">
+            <div class="relative aspect-[3/4] bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrC4jP7X4h0aThr6QA1xmWZCdxu8ySmYpKEF18iO4EnypuT5253XZNOoRYEAi1oPNPe9tJjy6dQjAxtsNh6k9x6_PZPHkatAik3T3myEAor2VHrKxtOmszTWTl80KXAnfho2mpn2q5N6G66bcvY9oGH0uf-8AHod2uO-W_Ln-E42iCLHKVlmz62viD0eGRcpW3yFb21_543UaWOznTp1uuQgj6J-2cbk0xdfxq-jGrdsm82F5l2dlkpk1HTT" alt="شال مودال مریم‌گلی باران" class="w-full h-full object-cover" data-stitch-original-src="14cedd781524046d===../../images/prod_shoomiz_sage.jpg">
+              <span data-design-text-token="label-sm" class="absolute top-gutter-xs right-gutter-xs bg-soft-sage text-on-soft-sage px-gutter-xs py-gutter-xs rounded-sm font-label text-label-sm">جدید</span>
+            </div>
+            <div class="p-gutter-sm flex flex-col justify-between flex-1 gap-gutter-xs">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-white">شال مودال باران</h3>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-white tabular-nums">۸۹۰,۰۰۰ تومان</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-white border border-outline-variant rounded-sm overflow-hidden flex flex-col h-full">
+            <div class="relative aspect-[3/4] bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrDqoyoc-lA-AVCMAl5MWdg65KGvcR0mA4W9uJ37xuVXDZ2Q7EhV2rfx8miUcAAlmoVzhJ3skbWjj103e1EywsjHplAmROVk1UA3J0vR4NYt02S2DYlX_9K-M5Yuy5P8pmh-qK4BuTeQnYAnTG-9jQxnJxTxbt3f5jZT4hWQouUPjOyUgld52TgGoIfnzSJh_z9QryeEtE4ncLAPRk7688iPFlwS7xwOhF7Z0hPbl2o--6NqlHsO92RhUfc" alt="کلاه حصیری دلارا" class="w-full h-full object-cover" data-stitch-original-src="fab32be0b640340f===../../images/prod_dress_ivory.jpg">
+            </div>
+            <div class="p-gutter-sm flex flex-col justify-between flex-1 gap-gutter-xs">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-white">کلاه حصیری دلارا</h3>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-white tabular-nums">۱,۱۵۰,۰۰۰ تومان</span>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-white border border-outline-variant rounded-sm overflow-hidden flex flex-col h-full">
+            <div class="relative aspect-[3/4] bg-surface-container">
+              <img src="https://lh3.googleusercontent.com/aida/ALJJyrChNxvPszqR4P8Rxlzk3QZ1_Dca2bc6WVQQRX1m9VPPylb6DCGS_e43BJuu3E7NseJRwHYagOQwRHJKdjY7Y7tXOLkDdS-AFwQuY8btcAPDpk_irtlVit84vH8kKi0OTCNCwyyzOOMEROg1I5jP0iV4iWDI7ZEiWVPlGqdXL9iBvrY5Na7NS-9Xj4yt2l65GT-Qg8FGXTObQ2M0xF8ge_m0wF9H8BQwdTut8OBdPKk1o9XxvZJBi96t" alt="کیف دوشی رز" class="w-full h-full object-cover" data-stitch-original-src="78c70281c4c12986===../../images/prod_bag_dusty.jpg">
+              <span data-component-id="badge-discount" data-component-type="badge" data-component-variant="status" class="absolute top-gutter-xs right-gutter-xs bg-dusty-pink text-on-dusty-pink px-gutter-xs py-gutter-xs rounded-sm font-label text-label-sm">۱۵٪ تخفیف</span>
+            </div>
+            <div class="p-gutter-sm flex flex-col justify-between flex-1 gap-gutter-xs">
+              <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-white">کیف دوشی رز</h3>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-white tabular-nums">۱,۸۵۰,۰۰۰ تومان</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Mobile Seasonal Banner -->
+      <section class="px-page-margin-mobile">
+        <div class="bg-surface-white border border-outline-variant rounded-sm overflow-hidden">
+          <div class="aspect-[16/9] bg-surface-container">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC0OsiTJ5RxqNyfW3t2dPP8gejGk0XJXFs6WmdACFHXRydVTKey6rwv7rjmmc6XBi56vMMW2BZehgiob9o_sjCWOcisvARt1ugUbWScg-aL2Duum55sdfB26Z5_nUvJE4pHgIqclq6gzPkNNEPMcg9M5_gJzi1nXydc1OPdhKtlki9eTx5q5dP3ECsMjO-v6sW6qkPlPPxBvveSN8eXzaZs3VqkgERKawk0ifxQ-85O3Jc3tfycy6-aZJRsnHk" alt="کالکشن فصلی شال، کیف و کلاه مدیسا" class="w-full h-full object-cover" data-stitch-original-src="b1c16e90e0ea73d6===../../images/seasonal_collection.jpg">
+          </div>
+          <div class="p-gutter-md flex flex-col gap-gutter-sm">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-soft-sage-deep">کالکشن بهار و تابستان</span>
+            <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface-white">ست شال، کیف و کلاه با الیاف طبیعی</h2>
+            <a href="#seasonal" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center bg-surface-white text-on-surface-white border border-primary px-gutter-md py-gutter-sm rounded-sm mt-gutter-xs">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">مشاهده کالکشن</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile Newsletter -->
+      <section class="px-page-margin-mobile pb-gutter-lg">
+        <div class="bg-dusty-pink-tint border border-outline-variant rounded-sm p-gutter-md flex flex-col gap-gutter-sm text-center">
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-dusty-pink">عضویت در خبرنامه مدیسا</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-dusty-pink-deep">دریافت کد تخفیف ۱۵٪ اولین خرید</p>
+          <form id="m-newsletter-form" class="flex flex-col gap-gutter-sm mt-gutter-xs">
+            <input id="m-newsletter-input" type="tel" inputmode="numeric" placeholder="۰۹۱۲۳۴۵۶۷۸۹" class="w-full bg-surface-white border border-outline-variant rounded-sm px-gutter-md py-gutter-sm text-body-md text-on-surface placeholder:text-outline focus:border-primary focus:ring-0">
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center bg-primary text-on-primary px-gutter-lg py-gutter-md rounded-sm">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg">عضویت</span>
+            </button>
+          </form>
+          <p id="m-newsletter-msg" class="hidden font-body text-body-sm text-soft-sage-deep">کد تخفیف MEDISA15 برای شما پیامک شد.</p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav aria-label="ناوبری پایین" class="fixed bottom-0 inset-x-0 z-30 bg-surface-white border-t border-outline-variant h-16 px-gutter-sm grid grid-cols-5 items-center">
+      <a href="#top" class="flex flex-col items-center justify-center gap-0.5 text-primary">
+        <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">خانه</span>
+      </a>
+      <a href="#categories" class="flex flex-col items-center justify-center gap-0.5 text-on-surface-muted">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">grid_view</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">دسته‌بندی</span>
+      </a>
+      <a href="#search" class="flex flex-col items-center justify-center gap-0.5 text-on-surface-muted">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">search</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">جستجو</span>
+      </a>
+      <a href="#cart" class="flex flex-col items-center justify-center gap-0.5 text-on-surface-muted">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shopping_bag</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">سبد خرید</span>
+      </a>
+      <a href="#account" class="flex flex-col items-center justify-center gap-0.5 text-on-surface-muted">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">پروفایل</span>
+      </a>
+    </nav>
+
+  </div>
+  <script>
+    document.getElementById('m-newsletter-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      document.getElementById('m-newsletter-msg')?.classList.remove('hidden');
+    });
+  </script>
+
+
+</body></html>

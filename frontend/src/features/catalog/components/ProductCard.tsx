@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowUpLeft } from 'lucide-react'
 import { Link } from 'react-router'
-import { formatToman } from '@/shared/lib/format'
+import { formatNumberFa, formatToman } from '@/shared/lib/format'
 import { ResilientImage } from '@/shared/ui/ResilientImage'
 import type { CatalogProduct } from '../types'
 
@@ -11,31 +11,64 @@ export interface ProductCardProps {
 
 export function ProductCard({ product }: ProductCardProps) {
   const [imageIndex, setImageIndex] = useState(0)
-  const imageSources = Array.from(new Set([product.image, ...(product.gallery ?? []).map((image) => image.src)].filter((src): src is string => Boolean(src))))
+  const imageSources = Array.from(
+    new Set(
+      [product.image, ...(product.gallery ?? []).map((image) => image.src)].filter(
+        (src): src is string => Boolean(src),
+      ),
+    ),
+  )
   const currentImage = imageSources[imageIndex] ?? null
+  const hoverImage = imageSources.find((src, index) => index > 0 && src !== currentImage)
   const currentGalleryImage = product.gallery?.find((image) => image.src === currentImage)
   const isAvailable = product.isAvailable !== false
   const compareAtPrice =
-    typeof product.compareAtPrice === 'number' && product.compareAtPrice > product.price
+    typeof product.compareAtPrice === 'number' &&
+    Number.isFinite(product.compareAtPrice) &&
+    product.compareAtPrice > product.price
       ? product.compareAtPrice
+      : null
+  const discountPercent =
+    compareAtPrice !== null
+      ? Math.round(((compareAtPrice - product.price) / compareAtPrice) * 100)
       : null
   const badge = product.badge
 
   return (
     <article className="h-full">
-      <Link to={`/product/${product.slug}`} className="group flex h-full flex-col">
-        <div className="media-frame relative aspect-[4/5] overflow-hidden bg-surface-container">
+      <Link
+        to={`/product/${product.slug}`}
+        className="group flex h-full flex-col"
+        aria-label={`مشاهده ${product.title}`}
+      >
+        <div className="media-frame relative aspect-[3/4] overflow-hidden bg-surface-container">
           <ResilientImage
             src={currentImage}
             alt={currentGalleryImage?.alt || product.title}
             fit="contain"
-            className="image-zoom"
+            className="image-zoom transition-opacity duration-500 group-hover:opacity-0"
             onError={() => setImageIndex((index) => Math.min(index + 1, imageSources.length - 1))}
           />
+
+          {hoverImage ? (
+            <ResilientImage
+              src={hoverImage}
+              alt={`${product.title} - نمای دوم`}
+              fit="contain"
+              className="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+              containerClassName="absolute inset-0 opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+            />
+          ) : null}
 
           {badge ? (
             <span className="absolute start-gutter-sm top-gutter-sm z-10 bg-surface/90 px-2.5 py-1 font-label text-[10px] tracking-[0.08em] text-on-surface backdrop-blur-sm">
               {badge}
+            </span>
+          ) : null}
+
+          {discountPercent !== null && discountPercent > 0 ? (
+            <span className="absolute end-gutter-sm top-gutter-sm z-10 bg-dusty-pink px-2.5 py-1 font-label text-label-sm text-on-dusty-pink">
+              {formatNumberFa(discountPercent)}٪ تخفیف
             </span>
           ) : null}
 
@@ -91,7 +124,7 @@ export function ProductCard({ product }: ProductCardProps) {
 export function ProductCardSkeleton() {
   return (
     <div aria-hidden="true" className="flex flex-col">
-      <div className="aspect-[4/5] animate-pulse bg-surface-container" />
+      <div className="aspect-[3/4] animate-pulse bg-surface-container" />
       <div className="flex flex-col gap-gutter-xs pt-gutter-md">
         <div className="h-4 w-3/4 animate-pulse bg-surface-container-high" />
         <div className="h-3 w-1/2 animate-pulse bg-surface-container" />

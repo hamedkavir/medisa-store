@@ -35,3 +35,20 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local database backups and dumps
+backups/
+*.dump
+*.sql
+
+# Local archives
+*.zip
+
+# Temporary development artifacts
+medisa-patch/
+backend/*-dry-run.txt
+backend/*-test-errors.txt
+backend/**/*.phase-*-backup
+
+# Local homepage working copies
+medisa-homepage-work/

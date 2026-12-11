@@ -42,6 +42,12 @@ const AdminDashboardPage = lazy(() =>
   })),
 )
 
+const AdminProductsPage = lazy(() =>
+  import('@/features/admin/AdminProductsPage').then((module) => ({
+    default: module.AdminProductsPage,
+  })),
+)
+
 function PageLoading() {
   return (
     <div role="status" className="container-editorial page-shell text-center font-body text-body-md text-on-surface-muted">
@@ -83,6 +89,14 @@ export const router = createBrowserRouter([
             element: (
               <LazyPage>
                 <AdminDashboardPage />
+              </LazyPage>
+            ),
+          },
+          {
+            path: 'products',
+            element: (
+              <LazyPage>
+                <AdminProductsPage />
               </LazyPage>
             ),
           },
