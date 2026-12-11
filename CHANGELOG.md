@@ -2,9 +2,26 @@
 
 Notable project changes are recorded here in reverse chronological order.
 
-## Unreleased — Phase 5.4D (in progress, not committed)
+## 2026-12-12
 
-### Added (frontend, `integration/lovable-v3`, uncommitted)
+### Phase 5.4D — Admin Operational Modules
+- Implemented React administration screens for products/variants/media, categories, brands, collections, attributes/options, warehouses/inventory, warehouse transfers, orders, payments, card-transfer review, and customers.
+- Added operational navigation, pagination, loading/error/empty states, and permission-aware actions using the existing staff APIs.
+- Kept staff access on the existing Django session + CSRF flow; no JWT, role redesign, model change, migration, or database operation is included.
+- Reviewed the frontend/API contracts and recorded known boundaries: no media deletion endpoint, no product/variant attribute-value write endpoint, no customer profile editing, and no customer-order fulfillment/shipping/tracking workflow in this phase.
+- The order/payment screens expose the existing cancellation, COD confirmation/collection, card-transfer review and ambiguous-payment reconciliation actions; they do not implement full order-state progression or delivery management.
+
+### Documentation and verification status
+- Updated `PLAN.md` to distinguish implemented Phase 5.4D UI from the still-required Phase 5.4E verification.
+- Updated the roadmap to prioritize build/typecheck/lint, isolated backend checks, permission/security tests and real-browser workflows before declaring the admin panel complete.
+- **Not yet verified:** no new frontend build, TypeScript check, lint, backend test suite or complete real-browser pass is claimed for this Phase 5.4D integration. Existing 605-test backend results relate to the earlier Phase 5.4B baseline and do not validate these frontend modules.
+- Do not treat the presence of the UI or a successful merge as evidence that every workflow has passed runtime testing.
+
+## Unreleased — Phase 5.4D Admin Operational UI (implemented; verification pending)
+
+### Added (frontend, `integration/lovable-v3`)
+
+The operational UI implementation is committed on the integration branch and is being prepared for integration into `main`.
 - Admin pages wired to existing staff APIs: categories, brands, collections (with membership and positions), attributes and options, warehouses and inventory balances/movements, stock recording and condition changes, transfers (draft, lines, dispatch, receipts, shortage close), orders (list, detail, items, events, staff cancel, COD confirm), payments (list, detail, events, ambiguous-payment resolution, COD collection), card-transfer review queue with receipt viewer, and customers (list, detail, sensitive phone reveal, audited addresses, orders).
 - Sidebar links and routes for all of the above; the admin layout and styling are unchanged.
 
