@@ -4,7 +4,7 @@
 
 MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce project for customers in Iran.
 
-**Current status (2026-12-12):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are in `main`. Phase 5.4B administration APIs (PR #8) and the Phase 5.4C Admin Foundation (PR #9, merge commit `9cbf2c9`) are also merged. Phase 5.4D operational administration screens are implemented on `integration/lovable-v3`: product/catalog, taxonomy, inventory/warehouse transfers, orders, payments/card transfers, and customer operations are wired to existing staff APIs. The integration branch is four commits ahead of `main` and has no behind commits; the Phase 5.4D work is awaiting pull-request integration. Build, lint, backend regression tests for the latest UI integration, and complete real-browser verification have not yet been established. Phase 5.4E is the next required gate. See `PLAN.md` and `CHANGELOG.md`.
+**Current status (2026-12-12):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are in `main`. Phase 5.4B administration APIs (PR #8) and the Phase 5.4C Admin Foundation (PR #9, merge commit `9cbf2c9`) are also merged. Phase 5.4D operational administration screens were merged into `main` through PR #10 (merge commit `1fc96ed`): product/catalog, taxonomy, inventory/warehouse transfers, orders, payments/card transfers, and customer operations are wired to existing staff APIs. Build, lint, backend regression tests for the latest UI integration, and complete real-browser verification have not yet been established. Phase 5.4E is the next required gate. See `PLAN.md` and `CHANGELOG.md`.
 
 The Phase 5.4B administration APIs require active staff status and exact Django permissions. Sensitive customer/address responses require durable successful audit and fail closed if auditing fails. See `PLAN.md` and `CHANGELOG.md` for scope and integration status.
 
@@ -55,7 +55,7 @@ Authentication is session-based. The project does not use JWT or bearer-token au
 
 Not yet complete or not established by current verification:
 
-- Phase 5.4D admin operational screens are implemented and committed on `integration/lovable-v3`, pending integration into `main`. Static API-contract, permission, and UI-state review is recorded in `CHANGELOG.md`; build, lint, runtime permission checks, and API-backed browser checks remain outstanding. They are not yet test-verified.
+- Phase 5.4D admin operational screens are merged into `main` through PR #10 (`1fc96ed`). Static API-contract, permission, and UI-state review is recorded in `CHANGELOG.md`; build, lint, runtime permission checks, and API-backed browser checks remain outstanding. They are not yet test-verified.
 - Product/variant media deletion is not available through the current staff API; no delete route is registered. The admin UI therefore offers no deletion action.
 - Variant/product attribute-value writes have no admin endpoint. The color/size write proposal remains internal and pending approval; no such UI or write API is implemented.
 - Phase 5.4E security and workflow verification, including real-browser checks against the actual backend.
@@ -78,11 +78,11 @@ The versioned API is under `/api/v1/`. The following endpoint groups are impleme
 | Payments | Payment callback, retry, and card-transfer submission workflows |
 | Selected staff operations | Authorized order cancellation, card-transfer review/receipt, COD collection, and ambiguous-payment reconciliation |
 | Staff administration APIs (merged PR #8) | Product variants/media, collections/attributes, inventory/transfers, customers/addresses, orders/payments, and card-transfer review queue |
-| Admin operational UI (implemented on `integration/lovable-v3`; verification and merge pending) | Product/catalog, taxonomy, inventory/transfers, orders/payments/card transfers, and customer screens on `integration/lovable-v3` |
+| Admin operational UI (merged through PR #10; Phase 5.4E verification pending) | Product/catalog, taxonomy, inventory/transfers, orders/payments/card transfers, and customer screens on `integration/lovable-v3` |
 
 Customer address ownership is derived from the authenticated session, never from request data. The address model stores a City foreign key; Province is derived through City. Address fields include district and street.
 
-**Administration boundary:** Phase 5.4B staff APIs are merged into `main` through PR #8, and the Phase 5.4C Admin Foundation is merged through PR #9. The Phase 5.4D pages on `integration/lovable-v3` are implemented and committed, pending integration and runtime verification; they do not change the existing session/CSRF architecture or business rules. Product/variant media removal and attribute-value writes are not supported by the staff API; the latter remains a proposal pending approval. Review moderation remains blocked on missing domain foundations; do not invent its workflow. Phase 5.4E verification remains planned.
+**Administration boundary:** Phase 5.4B staff APIs are merged into `main` through PR #8, and the Phase 5.4C Admin Foundation is merged through PR #9. The Phase 5.4D pages are merged into `main` through PR #10 and remain pending runtime verification; they do not change the existing session/CSRF architecture or business rules. Product/variant media removal and attribute-value writes are not supported by the staff API; the latter remains a proposal pending approval. Review moderation remains blocked on missing domain foundations; do not invent its workflow. Phase 5.4E verification remains planned.
 
 ## Repository layout
 
