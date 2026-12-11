@@ -4,6 +4,12 @@ Notable project changes are recorded here in reverse chronological order.
 
 ## 2026-12-12
 
+### Phase 5.4D integration — PR #10
+- Merged `integration/lovable-v3` into `main` through [PR #10](https://github.com/hamedkavir/medisa-store/pull/10); merge commit: `1fc96ed`.
+- The merge includes the operational admin screens and the related homepage/storefront updates, repository hygiene changes, design references, and documentation updates present on the integration branch.
+- No production database migration, reset, or primary-database operation was performed.
+- Phase 5.4D is implemented but not declared verified. Phase 5.4E remains the required build, lint, isolated-backend-test, permission/security, and real-browser acceptance gate.
+
 ### Phase 5.4D — Admin Operational Modules
 - Implemented React administration screens for products/variants/media, categories, brands, collections, attributes/options, warehouses/inventory, warehouse transfers, orders, payments, card-transfer review, and customers.
 - Added operational navigation, pagination, loading/error/empty states, and permission-aware actions using the existing staff APIs.
@@ -17,11 +23,11 @@ Notable project changes are recorded here in reverse chronological order.
 - **Not yet verified:** no new frontend build, TypeScript check, lint, backend test suite or complete real-browser pass is claimed for this Phase 5.4D integration. Existing 605-test backend results relate to the earlier Phase 5.4B baseline and do not validate these frontend modules.
 - Do not treat the presence of the UI or a successful merge as evidence that every workflow has passed runtime testing.
 
-## Unreleased — Phase 5.4D Admin Operational UI (implemented; verification pending)
+## Phase 5.4D — Admin Operational UI (merged; verification pending)
 
 ### Added (frontend, `integration/lovable-v3`)
 
-The operational UI implementation is committed on the integration branch and is being prepared for integration into `main`.
+The operational UI implementation was merged into `main` through PR #10 (merge commit `1fc96ed`).
 - Admin pages wired to existing staff APIs: categories, brands, collections (with membership and positions), attributes and options, warehouses and inventory balances/movements, stock recording and condition changes, transfers (draft, lines, dispatch, receipts, shortage close), orders (list, detail, items, events, staff cancel, COD confirm), payments (list, detail, events, ambiguous-payment resolution, COD collection), card-transfer review queue with receipt viewer, and customers (list, detail, sensitive phone reveal, audited addresses, orders).
 - Sidebar links and routes for all of the above; the admin layout and styling are unchanged.
 
