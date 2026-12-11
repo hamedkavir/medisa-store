@@ -188,27 +188,37 @@ Part 6 security and domain boundaries:
 - [x] No backend, model, migration, database, or authentication-architecture changes in PR #9.
 
 #### Phase 5.4D — Admin Operational Modules
-**Status: Next — implementation not yet complete.**
-- [ ] Implement the administration modules using the existing Phase 5.4B APIs and approved permissions.
-- [ ] Prioritize product/catalog, categories/brands/collections, variants and media.
-- [ ] Implement warehouse and inventory operations.
-- [ ] Implement order, payment, and card-transfer review workflows.
-- [ ] Implement customer and address lookup.
-- [ ] Preserve the separate staff/storefront route and session boundaries. Do not invent roles, permissions, dashboard metrics, or business workflows.
+**Status: Implemented on `integration/lovable-v3`; merged into `main` only after the integration PR is accepted. Runtime verification remains outstanding.**
+- [x] Product/catalog administration page: product list, create/edit/deactivate, variants, product/variant media upload and primary-image selection, using existing APIs.
+- [x] Categories, brands, collections and collection membership/ordering screens.
+- [x] Attribute and option administration screens. Attribute-value assignment to products/variants is not included because no staff write API exists.
+- [x] Warehouse list, inventory balances and movements, stock recording and stock-condition operations.
+- [x] Warehouse-transfer lifecycle: draft, lines, dispatch, partial/full receipts and shortage closure.
+- [x] Order list/detail, item and event history, staff cancellation and COD confirmation.
+- [x] Payment list/detail/event history, ambiguous-payment reconciliation and COD collection.
+- [x] Card-transfer review queue with permission-gated private receipt viewing and approve/reject actions.
+- [x] Customer list/detail, audited sensitive-phone reveal, audited address lookup and customer order history.
+- [x] Sidebar navigation, responsive administration layout and pagination for the operational modules.
+- [x] Preserve the separate staff/storefront route and session boundaries; use existing staff permissions and APIs without introducing new roles or business rules.
+- [ ] Runtime/build/test verification is tracked separately in Phase 5.4E.
+
+**Known scope boundaries:** media deletion and product/variant attribute-value writes are not supported by the current staff APIs. Customer profile editing, order fulfillment/shipping/tracking, dashboard analytics, refunds/returns, discounts and review moderation are not part of these screens.
 
 #### Phase 5.4E — Admin Verification
-**Status: Planned — not started.**
+**Status: Next — required before declaring Phase 5.4 complete.**
+- [ ] Run frontend `npm run build` (includes TypeScript project build) and `npm run lint`.
+- [ ] Run backend `python manage_isolated_tests.py check`, `python manage_isolated_tests.py makemigrations --check --dry-run`, and the full isolated suite using `manage_isolated_tests.py` against `test_medisa_db`.
 - [ ] Verify staff authentication, exact permission boundaries, CSRF behavior, and sensitive-data audit.
 - [ ] Verify image validation, primary-image uniqueness across product and variant media, and private receipt access.
 - [ ] Verify inventory, order, payment, and customer operational workflows against existing services.
-- [ ] Run the full backend suite only through `manage_isolated_tests.py` against the isolated test database.
-- [ ] Perform real-browser integration checks against the actual backend; do not claim end-to-end completion from unit tests alone.
+- [ ] Perform real-browser integration checks against the actual backend for every admin module, including permission-denied, loading, empty and error states.
+- [ ] Record exact commands, test counts, CI run links and manual scenarios before marking this phase complete.
 
 Django Admin may remain available as a technical/support tool, not as a substitute for the React administration interface.
 
 ## Phase 6 — Commerce and Operations
 
-**Status: Partially Approved — Selected design decisions only. Implementation remains unauthorized.**
+**Status: Partially Approved — Selected design decisions only. Implementation remains unauthorized except for separately authorized, bounded work.**
 
 - [ ] Payment gateway integration.
 - [ ] Shipping and delivery workflows.
