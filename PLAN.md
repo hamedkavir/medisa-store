@@ -188,7 +188,7 @@ Part 6 security and domain boundaries:
 - [x] No backend, model, migration, database, or authentication-architecture changes in PR #9.
 
 #### Phase 5.4D — Admin Operational Modules
-**Status: Implemented on `integration/lovable-v3`; merged into `main` only after the integration PR is accepted. Runtime verification remains outstanding.**
+**Status: Merged into `main` through PR #10 (merge commit `1fc96ed`). Runtime verification remains outstanding and is tracked in Phase 5.4E.**
 - [x] Product/catalog administration page: product list, create/edit/deactivate, variants, product/variant media upload and primary-image selection, using existing APIs.
 - [x] Categories, brands, collections and collection membership/ordering screens.
 - [x] Attribute and option administration screens. Attribute-value assignment to products/variants is not included because no staff write API exists.
@@ -233,7 +233,7 @@ Django Admin may remain available as a technical/support tool, not as a substitu
 - Read-only seed verification found 50 MED opening stock movements across 50 SKUs, 27 primary images, and no missing/mismatched ProductPrimaryMedia registry entries. The database contained 51 products in total, including one unrelated product.
 - The seed command was committed and pushed in `bf2c609` (`feat: expand demo product seed to 50 products`). The latest confirmed `main` head is `9cbf2c9` (merge PR #9: Phase 5.4C Admin Foundation), pushed to `origin/main`.
 - PR #5, which integrates the storefront/commerce work, is merged into `main` (merge commit observed before the seed commit: `995b015`). Its reported frontend lint and production build checks passed. The available evidence does not establish a complete real-browser end-to-end checkout/payment run.
-- The current merged `main` includes Phase 5.4B staff administration APIs (PR #8) and the Phase 5.4C Admin Foundation (PR #9): staff login, protected admin routing, separate Persian RTL admin layout, and an initial dashboard. Phase 5.4D Admin Operational Modules is next; Phase 5.4E verification remains planned.
+- The current merged `main` includes Phase 5.4B staff administration APIs (PR #8), the Phase 5.4C Admin Foundation (PR #9), and Phase 5.4D Admin Operational Modules (PR #10, merge commit `1fc96ed`). Phase 5.4D implementation is merged; Phase 5.4E build, test, security, and real-browser verification is the next required gate.
 - The real frontend/backend authentication integration test (2026-12-05) verified new-customer OTP registration, session persistence after reload, and logout through the actual Django backend and Vite frontend.
 - Existing guarded migration `addresses.0002_replace_address_line_with_district_and_street` remains unapplied to the primary database pending separate data review and explicit approval.
 - Geographic 1404 dataset import status requires evidence reconciliation. Do not rerun the import during routine development.
