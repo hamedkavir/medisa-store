@@ -2,7 +2,65 @@
 
 Notable project changes are recorded here in reverse chronological order.
 
+## 2026-12-12
+
+### Phase 5.4D — Admin Operational Modules
+- Implemented React administration screens for products/variants/media, categories, brands, collections, attributes/options, warehouses/inventory, warehouse transfers, orders, payments, card-transfer review, and customers.
+- Added operational navigation, pagination, loading/error/empty states, and permission-aware actions using the existing staff APIs.
+- Kept staff access on the existing Django session + CSRF flow; no JWT, role redesign, model change, migration, or database operation is included.
+- Reviewed the frontend/API contracts and recorded known boundaries: no media deletion endpoint, no product/variant attribute-value write endpoint, no customer profile editing, and no customer-order fulfillment/shipping/tracking workflow in this phase.
+- The order/payment screens expose the existing cancellation, COD confirmation/collection, card-transfer review and ambiguous-payment reconciliation actions; they do not implement full order-state progression or delivery management.
+
+### Documentation and verification status
+- Updated `PLAN.md` to distinguish implemented Phase 5.4D UI from the still-required Phase 5.4E verification.
+- Updated the roadmap to prioritize build/typecheck/lint, isolated backend checks, permission/security tests and real-browser workflows before declaring the admin panel complete.
+- **Not yet verified:** no new frontend build, TypeScript check, lint, backend test suite or complete real-browser pass is claimed for this Phase 5.4D integration. Existing 605-test backend results relate to the earlier Phase 5.4B baseline and do not validate these frontend modules.
+- Do not treat the presence of the UI or a successful merge as evidence that every workflow has passed runtime testing.
+
+## Unreleased — Phase 5.4D Admin Operational UI (implemented; verification pending)
+
+### Added (frontend, `integration/lovable-v3`)
+
+The operational UI implementation is committed on the integration branch and is being prepared for integration into `main`.
+- Admin pages wired to existing staff APIs: categories, brands, collections (with membership and positions), attributes and options, warehouses and inventory balances/movements, stock recording and condition changes, transfers (draft, lines, dispatch, receipts, shortage close), orders (list, detail, items, events, staff cancel, COD confirm), payments (list, detail, events, ambiguous-payment resolution, COD collection), card-transfer review queue with receipt viewer, and customers (list, detail, sensitive phone reveal, audited addresses, orders).
+- Sidebar links and routes for all of the above; the admin layout and styling are unchanged.
+
+### Backend contract reviewed (not runtime-verified)
+- Product and variant media routes in `config/api_urls.py` are list/create and `set-primary`; no staff API delete route is registered. The admin UI has no removal action and states this limitation.
+- Variant and product attribute-value writes have no admin endpoint. Values are read through the public API; writes remain model/test-only. The variant attribute write proposal remains internal and pending approval.
+- Customer sensitive reveal requires `include_sensitive=true` and a `reason`; `admin_customer_api.py` records the audit before returning `phone_number` and fails closed if auditing fails. Address reads also require the sensitive-data permission and a reason, and are audited. The UI gates both disclosures on the required permissions and reason.
+- Card-transfer receipt route requires `payments.review_cardtransfersubmission` and returns a private `FileResponse` with `Cache-Control: private, no-store`. The UI fetches it with session credentials and displays a temporary object URL; staff without review permission see an explicit denial.
+- The payment admin serializer now includes the linked order's `payment_method` and `status`, so the UI only offers COD collection for eligible COD orders. A backend regression test was added but has not been run.
+
+### Fixed (frontend)
+- Customer order list shows Persian status labels instead of raw enum values.
+- Receipt fetch maps 401/403 to the shared permission and session messages instead of a generic error.
+- Orders events list is paginated (earlier stub removed).
+- Product list errors and product/variant media loading, empty, and error states are distinguished; stale media responses are ignored.
+- Collection membership reorder and removal controls follow their separate change/delete permissions; product selection is gated by product-view permission.
+- COD collection form clears amount/time after success while retaining the same idempotency key for failed retries.
+- Mutation API helpers no longer claim read-serializer response shapes where the write endpoints return different payloads.
+- React Refresh: label constants moved out of the component module.
+
+### Not verified
+- No frontend build, TypeScript check, lint, or backend test was executed in this environment (no shell). Nothing in Phase 5.4D is verified by test yet.
+
+### Required CI checks before this is called complete
+- Frontend: `npm run build` (runs `tsc -b`) and `npm run lint` in `frontend/`.
+- Backend: `python manage_isolated_tests.py check`, `python manage_isolated_tests.py makemigrations --check --dry-run`, and `python manage_isolated_tests.py test -v 2` in `backend/`.
+- Manual browser checks against a running backend for each admin page, including permission-denied and empty states.
+
 ## 2026-12-10
+
+### Phase 5.4C — Admin Foundation (PR #9)
+
+- Merged the initial React staff administration foundation into `main` through PR #9 (merge commit `9cbf2c9`).
+- Added `/admin/login`, a protected `/admin` route with session-aware staff checks, a separate Persian RTL administration layout, and an initial dashboard.
+- Kept the administration layout separate from the storefront layout. Staff authentication does not merge or overwrite guest cart identity; customer session and storefront behavior remain separate.
+- Operator-reported manual browser verification covered staff login/dashboard/logout, protected-route behavior after logout, customer denial from `/admin`, continued storefront/catalog/cart operation, and customer session persistence after refresh.
+- Operator-reported frontend lint, production build, and diff checks passed.
+- No backend, model, migration, database, or authentication-architecture changes were made in PR #9. No CI result is claimed here.
+
 
 ### Added
 - Phase 5.4B Part 5 customer, address, order, and payment administration APIs: read-only list/detail endpoints, customer address/order views, order items/events, and payment events.

@@ -4,9 +4,9 @@
 
 MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce project for customers in Iran.
 
-**Current status (2026-12-10):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. The React storefront is connected to catalog, wishlist, cart, checkout, account/address, and order APIs. PR #5 is merged; its reported frontend lint and production build checks passed. Phase 5.4B Parts 1–5 are implemented on the sequential administration feature-branch chain; Part 5 was integrated into the Part 4 base branch through PR #6 and passed the full isolated backend suite (**604 tests**) after its audit correction. Part 6 (variants, media, and card-transfer queue APIs) is implemented and verified on `phase-5-4b-part6-variants-media-transfer-queue`: the focused regression test and full isolated backend suite passed (**605 tests**), and GitHub Actions passed for both `push` and `pull_request` on PR head `5a9eef7` (Django checks, migration check, and 605 isolated backend tests). Phase 5.4B is not yet merged into `main`; the dedicated React administration panel remains planned. A complete real-browser end-to-end checkout/payment run is not yet established.
+**Current status (2026-12-12):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are in `main`. Phase 5.4B administration APIs (PR #8) and the Phase 5.4C Admin Foundation (PR #9, merge commit `9cbf2c9`) are also merged. Phase 5.4D operational administration screens are implemented on `integration/lovable-v3`: product/catalog, taxonomy, inventory/warehouse transfers, orders, payments/card transfers, and customer operations are wired to existing staff APIs. The integration branch is four commits ahead of `main` and has no behind commits; the Phase 5.4D work is awaiting pull-request integration. Build, lint, backend regression tests for the latest UI integration, and complete real-browser verification have not yet been established. Phase 5.4E is the next required gate. See `PLAN.md` and `CHANGELOG.md`.
 
-The Phase 5.4B administration APIs require active staff status and exact Django permissions. Part 5 endpoints are GET-only; sensitive customer/address responses require durable successful audit and fail closed if auditing fails. See `PLAN.md` and `CHANGELOG.md` for scope and integration status.
+The Phase 5.4B administration APIs require active staff status and exact Django permissions. Sensitive customer/address responses require durable successful audit and fail closed if auditing fails. See `PLAN.md` and `CHANGELOG.md` for scope and integration status.
 
 ## Architecture
 
@@ -47,17 +47,21 @@ Authentication is session-based. The project does not use JWT or bearer-token au
 - React + TypeScript + Vite storefront, Persian RTL design system, routing, shared authentication state, and Vite development proxy are implemented.
 - Storefront routes cover Home, Catalog, Search, Product, Cart, Checkout, Login, Account, Addresses, Orders, Order Detail, and Wishlist.
 - Customer authentication uses Iranian phone number + OTP, Django sessions, cookies, and CSRF. JWT/bearer-token authentication is not used.
-- PR #5 merged the storefront/commerce integration into `main`. The merged work connects the frontend to the existing catalog, wishlist, cart, checkout, order, address, and payment APIs. Its reported frontend lint and production build checks passed.
-- A real Django + Vite authentication integration test on 2026-12-05 verified new-customer OTP registration, session persistence after reload, and logout. This verifies the authentication flow, not the complete commerce checkout lifecycle.
+- PR #5 merged the storefront/commerce integration into `main`, connecting the frontend to catalog, wishlist, cart, checkout, order, address, and payment APIs. Its reported frontend lint and production build checks passed.
+- PR #9 merged the Phase 5.4C Admin Foundation into `main` (`9cbf2c9`): `/admin/login`, protected `/admin`, a separate Persian RTL administration layout, and an initial dashboard.
+- Staff authentication uses the existing session + CSRF flow. The administration layout is separate from the storefront layout; staff authentication does not merge or overwrite guest cart identity.
+- Manual browser verification reported by the operator covered staff login/dashboard/logout, protected-route behavior after logout, customer denial from `/admin`, continued storefront/catalog/cart operation, and customer session persistence after refresh.
+- Frontend lint, production build, and diff checks for PR #9 were reported as passing by the operator.
 
 Not yet complete or not established by current verification:
 
-- Dedicated React staff administration panel.
-- Phase 5.4B Part 6 is implemented and verified locally and in GitHub Actions: the focused regression test and full isolated backend suite passed (**605 tests**); both CI triggers (`push` and `pull_request`) passed on PR head `5a9eef7`.
+- Phase 5.4D admin operational screens are implemented and committed on `integration/lovable-v3`, pending integration into `main`. Static API-contract, permission, and UI-state review is recorded in `CHANGELOG.md`; build, lint, runtime permission checks, and API-backed browser checks remain outstanding. They are not yet test-verified.
+- Product/variant media deletion is not available through the current staff API; no delete route is registered. The admin UI therefore offers no deletion action.
+- Variant/product attribute-value writes have no admin endpoint. The color/size write proposal remains internal and pending approval; no such UI or write API is implemented.
+- Phase 5.4E security and workflow verification, including real-browser checks against the actual backend.
 - Full real-browser end-to-end verification of the customer journey through checkout and payment outcomes.
 - Production-selected/configured online payment gateway and live SMS delivery.
 - Production same-origin deployment, shipping charges, taxes, discounts/promotions, and full fulfillment/delivery workflows.
-
 ## API overview
 
 The versioned API is under `/api/v1/`. The following endpoint groups are implemented; individual methods and permissions are enforced by the corresponding views.
@@ -73,11 +77,12 @@ The versioned API is under `/api/v1/`. The following endpoint groups are impleme
 | Checkout and customer orders | `/checkout/`, `/orders/`, `/orders/{id}/`, and supported order actions |
 | Payments | Payment callback, retry, and card-transfer submission workflows |
 | Selected staff operations | Authorized order cancellation, card-transfer review/receipt, COD collection, and ambiguous-payment reconciliation |
-| Staff administration APIs (feature branch) | Product variants/media, collections/attributes, inventory/transfers, customers/addresses, orders/payments, and card-transfer review queue |
+| Staff administration APIs (merged PR #8) | Product variants/media, collections/attributes, inventory/transfers, customers/addresses, orders/payments, and card-transfer review queue |
+| Admin operational UI (implemented on `integration/lovable-v3`; verification and merge pending) | Product/catalog, taxonomy, inventory/transfers, orders/payments/card transfers, and customer screens on `integration/lovable-v3` |
 
 Customer address ownership is derived from the authenticated session, never from request data. The address model stores a City foreign key; Province is derived through City. Address fields include district and street.
 
-**Administration boundary:** the sequential Phase 5.4B feature-branch chain contains the staff API work for catalog/taxonomy, inventory/transfers, customer/order/payment reads, and variants/media/card-transfer queue. These changes are not yet merged into `main`; Part 6 has passed local isolated verification (**605 tests**). The React staff administration panel, review moderation (blocked on missing domain foundations), and dashboard/reporting APIs remain outside the completed scope. The React staff administration panel, review moderation (blocked on missing domain foundations), and dashboard/reporting APIs remain outside the completed scope.
+**Administration boundary:** Phase 5.4B staff APIs are merged into `main` through PR #8, and the Phase 5.4C Admin Foundation is merged through PR #9. The Phase 5.4D pages on `integration/lovable-v3` are implemented and committed, pending integration and runtime verification; they do not change the existing session/CSRF architecture or business rules. Product/variant media removal and attribute-value writes are not supported by the staff API; the latter remains a proposal pending approval. Review moderation remains blocked on missing domain foundations; do not invent its workflow. Phase 5.4E verification remains planned.
 
 ## Repository layout
 
@@ -97,7 +102,8 @@ medisa-store/
 │   └── requirements.txt
 ├── frontend/                 # React + TypeScript + Vite application
 ├── docs/
-│   └── TASK10_CUSTOMER_ADDRESSES_DESIGN.md
+│   ├── TASK10_CUSTOMER_ADDRESSES_DESIGN.md
+│   └── PHASE_5_4D_VARIANT_ATTRIBUTE_WRITE_PROPOSAL.md  # internal proposal, pending approval
 ├── PLAN.md
 ├── CHANGELOG.md
 └── README.md
@@ -214,6 +220,7 @@ Future geographic updates must follow the dry-run, review, explicit approval, an
 - [PLAN.md](PLAN.md) — phases, completed work, next milestones, and safety rules.
 - [CHANGELOG.md](CHANGELOG.md) — user-facing record of notable project changes.
 - [Task 10 design and as-built status](docs/TASK10_CUSTOMER_ADDRESSES_DESIGN.md) — approved design decisions and implementation status.
+- [Phase 5.4D variant attribute write proposal](docs/PHASE_5_4D_VARIANT_ATTRIBUTE_WRITE_PROPOSAL.md) — proposal only, pending approval; nothing is implemented.
 
 ## Security notes
 
