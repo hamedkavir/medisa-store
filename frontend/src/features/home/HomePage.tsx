@@ -16,6 +16,12 @@ type HomeProduct = CatalogProduct & {
 }
 
 type HomeCategory = { id: string; slug: string; name: string }
+type HomeCollection = { id: string; slug: string; name: string }
+
+function isCuratedBestsellerCollection(collection: HomeCollection) {
+  const identity = `${collection.slug} ${collection.name}`.toLocaleLowerCase()
+  return /best.?sell|popular|bestseller/i.test(identity)
+}
 
 function SectionHeading({
   eyebrow,
@@ -62,6 +68,10 @@ export function HomePage() {
   const [categories, setCategories] = useState<HomeCategory[]>([])
   const [categoriesStatus, setCategoriesStatus] = useState<'loading' | 'success' | 'error'>('loading')
   const [categoryProducts, setCategoryProducts] = useState<Record<string, HomeProduct[]>>({})
+  const [bestsellers, setBestsellers] = useState<CatalogProduct[]>([])
+  const [bestsellersStatus, setBestsellersStatus] = useState<
+    'hidden' | 'loading' | 'success' | 'error'
+  >('loading')
 
   useEffect(() => {
     let active = true
@@ -125,6 +135,39 @@ export function HomePage() {
     }
   }, [categories])
 
+  useEffect(() => {
+  let active = true
+
+  api<HomeCollection[]>('/catalog/collections/', { guest: false })
+    .then(async (collections) => {
+      const collection = collections.find(isCuratedBestsellerCollection)
+
+      if (!collection) {
+        if (active) setBestsellersStatus('hidden')
+        return
+      }
+
+      const items = await listProducts(
+        new URLSearchParams({
+          collection: collection.slug,
+          sort: 'newest',
+        }),
+      )
+
+      if (!active) return
+
+      setBestsellers(items.filter((product) => product.image).slice(0, 4))
+      setBestsellersStatus('success')
+    })
+    .catch(() => {
+      if (active) setBestsellersStatus('error')
+    })
+
+  return () => {
+    active = false
+  }
+}, [])
+
   const newArrivals = products.slice(0, 5)
   const moreProducts = products.slice(5, 9)
   const seasonalImage = products[5]?.image ?? products[1]?.image ?? products[0]?.image ?? null
@@ -139,6 +182,8 @@ export function HomePage() {
       products.find((product) => product.category?.group === category.slug)?.image ??
       null,
   }))
+  const bestsellersAvailable =
+  bestsellersStatus === 'success' && bestsellers.length > 0
 
   return (
     <>
@@ -362,6 +407,24 @@ export function HomePage() {
           </div>
         </div>
       </section>
+
+      {bestsellersAvailable ? (
+        <section
+          id="bestsellers"
+          className="border-y border-outline-variant bg-surface-container-low"
+        >
+          <div className="container-editorial py-section lg:py-section-lg">
+            <SectionHeading
+              eyebrow="CUSTOMER FAVORITES"
+              title="پرفروش‌ترین‌های مدیسا"
+              description="محصولات منتخب مجموعه پرفروش‌های مدیسا"
+              actionLabel="مشاهده همه"
+              actionTo="/catalog"
+            />
+            <ProductRail products={bestsellers} />
+          </div>
+        </section>
+      ) : null}
 
       {productsStatus === 'success' && moreProducts.length > 0 ? (
         <section className="border-y border-outline-variant bg-surface-container-low">
