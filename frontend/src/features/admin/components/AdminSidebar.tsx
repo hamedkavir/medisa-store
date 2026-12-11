@@ -1,11 +1,15 @@
 
 import {
   ArrowLeftRight,
+  BadgeCheck,
   Boxes,
   CreditCard,
+  Layers,
   LayoutDashboard,
   Package,
+  Receipt,
   ShoppingBag,
+  SlidersHorizontal,
   Tags,
   Users,
   Warehouse,
@@ -14,22 +18,6 @@ import { AdminNavItem } from './AdminNavItem'
 
 type AdminSidebarProps = {
   onNavigate?: () => void
-}
-
-function ComingSoonItem({
-  icon: Icon,
-  label,
-}: {
-  icon: typeof Package
-  label: string
-}) {
-  return (
-    <div className="admin-nav-item admin-nav-item-disabled" aria-disabled="true">
-      <Icon size={18} strokeWidth={1.8} />
-      <span>{label}</span>
-      <span className="admin-coming-soon">به‌زودی</span>
-    </div>
-  )
 }
 
 export function AdminSidebar({ onNavigate }: AdminSidebarProps) {
@@ -53,28 +41,26 @@ export function AdminSidebar({ onNavigate }: AdminSidebarProps) {
 
         <p className="admin-nav-group-title">کاتالوگ</p>
 
-        <AdminNavItem
-          to="/admin/products"
-          label="محصولات"
-          icon={Package}
-          onNavigate={onNavigate}
-        />
-        <ComingSoonItem icon={Tags} label="دسته‌بندی‌ها" />
-        <ComingSoonItem icon={Boxes} label="برندها و مجموعه‌ها" />
+        <AdminNavItem to="/admin/products" label="محصولات" icon={Package} onNavigate={onNavigate} />
+        <AdminNavItem to="/admin/categories" label="دسته‌بندی‌ها" icon={Tags} onNavigate={onNavigate} />
+        <AdminNavItem to="/admin/brands" label="برندها" icon={BadgeCheck} onNavigate={onNavigate} />
+        <AdminNavItem to="/admin/collections" label="مجموعه‌ها" icon={Layers} onNavigate={onNavigate} />
+        <AdminNavItem to="/admin/attributes" label="ویژگی‌ها" icon={SlidersHorizontal} onNavigate={onNavigate} />
 
         <p className="admin-nav-group-title">انبار و موجودی</p>
 
-        <ComingSoonItem icon={Warehouse} label="انبارها و موجودی" />
-        <ComingSoonItem icon={ArrowLeftRight} label="گردش کالا" />
+        <AdminNavItem to="/admin/inventory" label="انبارها و موجودی" icon={Warehouse} onNavigate={onNavigate} />
+        <AdminNavItem to="/admin/transfers" label="گردش کالا" icon={ArrowLeftRight} onNavigate={onNavigate} />
 
         <p className="admin-nav-group-title">فروش</p>
 
-        <ComingSoonItem icon={ShoppingBag} label="سفارش‌ها" />
-        <ComingSoonItem icon={CreditCard} label="پرداخت‌ها" />
+        <AdminNavItem to="/admin/orders" label="سفارش‌ها" icon={ShoppingBag} onNavigate={onNavigate} />
+        <AdminNavItem to="/admin/payments" label="پرداخت‌ها" icon={CreditCard} onNavigate={onNavigate} />
+        <AdminNavItem to="/admin/card-transfers" label="کارت‌به‌کارت" icon={Receipt} onNavigate={onNavigate} />
 
         <p className="admin-nav-group-title">مشتریان</p>
 
-        <ComingSoonItem icon={Users} label="مدیریت مشتریان" />
+        <AdminNavItem to="/admin/customers" label="مدیریت مشتریان" icon={Users} onNavigate={onNavigate} />
       </nav>
 
       <div className="admin-sidebar-footer">

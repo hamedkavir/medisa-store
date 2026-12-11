@@ -15,6 +15,8 @@ from payments.models import Payment, PaymentEvent
 class AdminPaymentListSerializer(serializers.ModelSerializer):
     order_id = serializers.UUIDField(read_only=True)
     order_number = serializers.IntegerField(source="order.order_number", read_only=True)
+    payment_method = serializers.CharField(source="order.payment_method", read_only=True)
+    order_status = serializers.CharField(source="order.status", read_only=True)
 
     class Meta:
         model = Payment
@@ -22,6 +24,8 @@ class AdminPaymentListSerializer(serializers.ModelSerializer):
             "id",
             "order_id",
             "order_number",
+            "payment_method",
+            "order_status",
             "attempt_number",
             "amount_toman",
             "status",

@@ -48,6 +48,17 @@ const AdminProductsPage = lazy(() =>
   })),
 )
 
+const AdminCategoriesPage = lazy(() => import('@/features/admin/AdminCategoriesPage').then((module) => ({ default: module.AdminCategoriesPage })))
+const AdminBrandsPage = lazy(() => import('@/features/admin/AdminBrandsPage').then((module) => ({ default: module.AdminBrandsPage })))
+const AdminCollectionsPage = lazy(() => import('@/features/admin/AdminCollectionsPage').then((module) => ({ default: module.AdminCollectionsPage })))
+const AdminAttributesPage = lazy(() => import('@/features/admin/AdminAttributesPage').then((module) => ({ default: module.AdminAttributesPage })))
+const AdminInventoryPage = lazy(() => import('@/features/admin/AdminInventoryPage').then((module) => ({ default: module.AdminInventoryPage })))
+const AdminTransfersPage = lazy(() => import('@/features/admin/AdminTransfersPage').then((module) => ({ default: module.AdminTransfersPage })))
+const AdminOrdersPage = lazy(() => import('@/features/admin/AdminOrdersPage').then((module) => ({ default: module.AdminOrdersPage })))
+const AdminCustomersPage = lazy(() => import('@/features/admin/AdminCustomersPage').then((module) => ({ default: module.AdminCustomersPage })))
+const AdminPaymentsPage = lazy(() => import('@/features/admin/AdminPaymentsPage').then((module) => ({ default: module.AdminPaymentsPage })))
+const AdminCardTransfersPage = lazy(() => import('@/features/admin/AdminCardTransfersPage').then((module) => ({ default: module.AdminCardTransfersPage })))
+
 function PageLoading() {
   return (
     <div role="status" className="container-editorial page-shell text-center font-body text-body-md text-on-surface-muted">
@@ -100,6 +111,16 @@ export const router = createBrowserRouter([
               </LazyPage>
             ),
           },
+          { path: 'categories', element: <LazyPage><AdminCategoriesPage /></LazyPage> },
+          { path: 'brands', element: <LazyPage><AdminBrandsPage /></LazyPage> },
+          { path: 'collections', element: <LazyPage><AdminCollectionsPage /></LazyPage> },
+          { path: 'attributes', element: <LazyPage><AdminAttributesPage /></LazyPage> },
+          { path: 'inventory', element: <LazyPage><AdminInventoryPage /></LazyPage> },
+          { path: 'transfers', element: <LazyPage><AdminTransfersPage /></LazyPage> },
+          { path: 'orders', element: <LazyPage><AdminOrdersPage /></LazyPage> },
+          { path: 'customers', element: <LazyPage><AdminCustomersPage /></LazyPage> },
+          { path: 'payments', element: <LazyPage><AdminPaymentsPage /></LazyPage> },
+          { path: 'card-transfers', element: <LazyPage><AdminCardTransfersPage /></LazyPage> },
           {
             path: '*',
             element: <Navigate to="/admin" replace />,

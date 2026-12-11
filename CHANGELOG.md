@@ -2,6 +2,37 @@
 
 Notable project changes are recorded here in reverse chronological order.
 
+## Unreleased — Phase 5.4D (in progress, not committed)
+
+### Added (frontend, `integration/lovable-v3`, uncommitted)
+- Admin pages wired to existing staff APIs: categories, brands, collections (with membership and positions), attributes and options, warehouses and inventory balances/movements, stock recording and condition changes, transfers (draft, lines, dispatch, receipts, shortage close), orders (list, detail, items, events, staff cancel, COD confirm), payments (list, detail, events, ambiguous-payment resolution, COD collection), card-transfer review queue with receipt viewer, and customers (list, detail, sensitive phone reveal, audited addresses, orders).
+- Sidebar links and routes for all of the above; the admin layout and styling are unchanged.
+
+### Backend contract reviewed (not runtime-verified)
+- Product and variant media routes in `config/api_urls.py` are list/create and `set-primary`; no staff API delete route is registered. The admin UI has no removal action and states this limitation.
+- Variant and product attribute-value writes have no admin endpoint. Values are read through the public API; writes remain model/test-only. The variant attribute write proposal remains internal and pending approval.
+- Customer sensitive reveal requires `include_sensitive=true` and a `reason`; `admin_customer_api.py` records the audit before returning `phone_number` and fails closed if auditing fails. Address reads also require the sensitive-data permission and a reason, and are audited. The UI gates both disclosures on the required permissions and reason.
+- Card-transfer receipt route requires `payments.review_cardtransfersubmission` and returns a private `FileResponse` with `Cache-Control: private, no-store`. The UI fetches it with session credentials and displays a temporary object URL; staff without review permission see an explicit denial.
+- The payment admin serializer now includes the linked order's `payment_method` and `status`, so the UI only offers COD collection for eligible COD orders. A backend regression test was added but has not been run.
+
+### Fixed (frontend)
+- Customer order list shows Persian status labels instead of raw enum values.
+- Receipt fetch maps 401/403 to the shared permission and session messages instead of a generic error.
+- Orders events list is paginated (earlier stub removed).
+- Product list errors and product/variant media loading, empty, and error states are distinguished; stale media responses are ignored.
+- Collection membership reorder and removal controls follow their separate change/delete permissions; product selection is gated by product-view permission.
+- COD collection form clears amount/time after success while retaining the same idempotency key for failed retries.
+- Mutation API helpers no longer claim read-serializer response shapes where the write endpoints return different payloads.
+- React Refresh: label constants moved out of the component module.
+
+### Not verified
+- No frontend build, TypeScript check, lint, or backend test was executed in this environment (no shell). Nothing in Phase 5.4D is verified by test yet.
+
+### Required CI checks before this is called complete
+- Frontend: `npm run build` (runs `tsc -b`) and `npm run lint` in `frontend/`.
+- Backend: `python manage_isolated_tests.py check`, `python manage_isolated_tests.py makemigrations --check --dry-run`, and `python manage_isolated_tests.py test -v 2` in `backend/`.
+- Manual browser checks against a running backend for each admin page, including permission-denied and empty states.
+
 ## 2026-12-10
 
 ### Phase 5.4C — Admin Foundation (PR #9)

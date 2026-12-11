@@ -4,7 +4,7 @@
 
 MEDISA is a Persian-language, right-to-left (RTL) women's fashion e-commerce project for customers in Iran.
 
-**Current status (2026-12-10):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. Phase 5.4B administration APIs are merged through PR #8, and the Phase 5.4C Admin Foundation is merged through PR #9 (`9cbf2c9`). The initial staff administration experience includes session-based staff login, a protected admin route, a separate Persian RTL layout, and an initial dashboard. Phase 5.4D Admin Operational Modules is next; Phase 5.4E security and workflow verification remains planned. The backend suite passed **605 isolated tests** after PR #8. PR #9 frontend lint/build/diff checks and the listed manual browser scenarios were reported as passing by the project operator. A complete real-browser end-to-end checkout/payment run is not yet established.
+**Current status (2026-12-10):** The backend foundation, customer accounts, geographic/address capabilities, store core, and Phase 5.3 storefront commerce integration are implemented in `main`. Phase 5.4B administration APIs are merged through PR #8, and the Phase 5.4C Admin Foundation is merged through PR #9 (`9cbf2c9`). Phase 5.4D operational admin screens are in progress on `integration/lovable-v3` and remain uncommitted: the working tree includes product/catalog, taxonomy, inventory/transfer, order/payment/card-transfer, and customer pages wired to the existing staff APIs. This branch work has not been built, linted, or tested; see `CHANGELOG.md`. Phase 5.4E security and workflow verification remains planned. Earlier backend-suite and PR #9 verification are recorded below; a complete real-browser end-to-end checkout/payment run is not established.
 
 The Phase 5.4B administration APIs require active staff status and exact Django permissions. Sensitive customer/address responses require durable successful audit and fail closed if auditing fails. See `PLAN.md` and `CHANGELOG.md` for scope and integration status.
 
@@ -55,7 +55,9 @@ Authentication is session-based. The project does not use JWT or bearer-token au
 
 Not yet complete or not established by current verification:
 
-- Phase 5.4D Admin Operational Modules: product/catalog, taxonomy, variants/media, warehouse/inventory, order/payment/card-transfer, and customer/address screens.
+- Phase 5.4D admin operational screens are present as uncommitted work on `integration/lovable-v3`. Static API-contract, permission, and UI-state review is recorded in `CHANGELOG.md`; build, lint, runtime permission checks, and API-backed browser checks remain outstanding. They are not merged or test-verified.
+- Product/variant media deletion is not available through the current staff API; no delete route is registered. The admin UI therefore offers no deletion action.
+- Variant/product attribute-value writes have no admin endpoint. The color/size write proposal remains internal and pending approval; no such UI or write API is implemented.
 - Phase 5.4E security and workflow verification, including real-browser checks against the actual backend.
 - Full real-browser end-to-end verification of the customer journey through checkout and payment outcomes.
 - Production-selected/configured online payment gateway and live SMS delivery.
@@ -76,10 +78,11 @@ The versioned API is under `/api/v1/`. The following endpoint groups are impleme
 | Payments | Payment callback, retry, and card-transfer submission workflows |
 | Selected staff operations | Authorized order cancellation, card-transfer review/receipt, COD collection, and ambiguous-payment reconciliation |
 | Staff administration APIs (merged PR #8) | Product variants/media, collections/attributes, inventory/transfers, customers/addresses, orders/payments, and card-transfer review queue |
+| Admin operational UI (in progress, uncommitted) | Product/catalog, taxonomy, inventory/transfers, orders/payments/card transfers, and customer screens on `integration/lovable-v3` |
 
 Customer address ownership is derived from the authenticated session, never from request data. The address model stores a City foreign key; Province is derived through City. Address fields include district and street.
 
-**Administration boundary:** Phase 5.4B staff APIs are merged into `main` through PR #8, and the Phase 5.4C Admin Foundation is merged through PR #9. The initial dashboard is not a completed operational administration panel. Product/catalog, taxonomy, variants/media, inventory/warehouse, order/payment, and customer/address operational screens remain in Phase 5.4D. Review moderation remains blocked on missing domain foundations; do not invent its workflow. Phase 5.4E verification remains planned.
+**Administration boundary:** Phase 5.4B staff APIs are merged into `main` through PR #8, and the Phase 5.4C Admin Foundation is merged through PR #9. The Phase 5.4D pages on `integration/lovable-v3` are uncommitted, in progress, and not test-verified; they do not change the existing session/CSRF architecture or business rules. Product/variant media removal and attribute-value writes are not supported by the staff API; the latter remains a proposal pending approval. Review moderation remains blocked on missing domain foundations; do not invent its workflow. Phase 5.4E verification remains planned.
 
 ## Repository layout
 
@@ -99,7 +102,8 @@ medisa-store/
 │   └── requirements.txt
 ├── frontend/                 # React + TypeScript + Vite application
 ├── docs/
-│   └── TASK10_CUSTOMER_ADDRESSES_DESIGN.md
+│   ├── TASK10_CUSTOMER_ADDRESSES_DESIGN.md
+│   └── PHASE_5_4D_VARIANT_ATTRIBUTE_WRITE_PROPOSAL.md  # internal proposal, pending approval
 ├── PLAN.md
 ├── CHANGELOG.md
 └── README.md
@@ -216,6 +220,7 @@ Future geographic updates must follow the dry-run, review, explicit approval, an
 - [PLAN.md](PLAN.md) — phases, completed work, next milestones, and safety rules.
 - [CHANGELOG.md](CHANGELOG.md) — user-facing record of notable project changes.
 - [Task 10 design and as-built status](docs/TASK10_CUSTOMER_ADDRESSES_DESIGN.md) — approved design decisions and implementation status.
+- [Phase 5.4D variant attribute write proposal](docs/PHASE_5_4D_VARIANT_ATTRIBUTE_WRITE_PROPOSAL.md) — proposal only, pending approval; nothing is implemented.
 
 ## Security notes
 

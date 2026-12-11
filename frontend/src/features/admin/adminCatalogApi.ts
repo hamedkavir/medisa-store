@@ -69,7 +69,7 @@ export function createAdminProduct(payload: {
   categories: string[]
   first_variant: { sku: string; name: string; price_override_toman: number | null }
 }) {
-  return api<AdminProduct>('/admin/catalog/products/', { method: 'POST', body: payload, guest: false })
+  return api<unknown>('/admin/catalog/products/', { method: 'POST', body: payload, guest: false })
 }
 
 export function updateAdminProduct(id: string, payload: Partial<{
@@ -82,7 +82,7 @@ export function updateAdminProduct(id: string, payload: Partial<{
   is_published: boolean
   categories: string[]
 }>) {
-  return api<AdminProduct>(`/admin/catalog/products/${id}/`, { method: 'PATCH', body: payload, guest: false })
+  return api<unknown>(`/admin/catalog/products/${id}/`, { method: 'PATCH', body: payload, guest: false })
 }
 
 export function deactivateAdminProduct(id: string) {
@@ -100,7 +100,7 @@ export function createAdminVariant(productId: string, payload: {
 }
 
 export function updateAdminVariant(id: string, payload: { name: string; price_override_toman: number | null }) {
-  return api<AdminVariant>(`/admin/catalog/variants/${id}/`, { method: 'PATCH', body: payload, guest: false })
+  return api<unknown>(`/admin/catalog/variants/${id}/`, { method: 'PATCH', body: payload, guest: false })
 }
 
 export function deactivateAdminVariant(id: string) {
@@ -116,7 +116,7 @@ export function uploadProductMedia(productId: string, file: File, altText: strin
   form.append('image', file)
   form.append('alt_text', altText)
   form.append('position', String(position))
-  return apiForm<AdminProductMedia>(`/admin/catalog/products/${productId}/media/`, form)
+  return apiForm<unknown>(`/admin/catalog/products/${productId}/media/`, form)
 }
 
 export function setPrimaryProductMedia(productId: string, mediaId: string) {
@@ -134,7 +134,7 @@ export function uploadVariantMedia(variantId: string, file: File, altText: strin
   form.append('image', file)
   form.append('alt_text', altText)
   form.append('position', String(position))
-  return apiForm<AdminProductMedia>(`/admin/catalog/variants/${variantId}/media/`, form)
+  return apiForm<unknown>(`/admin/catalog/variants/${variantId}/media/`, form)
 }
 
 export function setPrimaryVariantMedia(variantId: string, mediaId: string) {

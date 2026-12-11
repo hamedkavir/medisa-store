@@ -360,6 +360,18 @@ class AdminCardTransferQueueAPITests(TestCase):
         self.assertEqual(row["review_status"], "pending")
         self.assertEqual(self.client.post("/api/v1/admin/card-transfer-submissions/", {}, format="json").status_code, 405)
 
+    def test_payment_detail_exposes_order_method_for_action_gating(self):
+        permission = Permission.objects.get(
+            content_type__app_label="payments",
+            codename="view_payment",
+        )
+        self.staff.user_permissions.add(permission)
+        self.client.force_authenticate(user=self.staff)
+        response = self.client.get(f"/api/v1/admin/payments/{self.payment.pk}/")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["payment_method"], "card_to_card")
+        self.assertEqual(response.data["order_status"], "placed")
+
     def test_queue_date_range_validation(self):
         self.grant()
         self.client.force_authenticate(user=self.staff)
