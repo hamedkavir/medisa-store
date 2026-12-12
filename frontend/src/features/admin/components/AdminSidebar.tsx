@@ -2,7 +2,6 @@
 import {
   ArrowLeftRight,
   BadgeCheck,
-  Boxes,
   CreditCard,
   Layers,
   LayoutDashboard,
