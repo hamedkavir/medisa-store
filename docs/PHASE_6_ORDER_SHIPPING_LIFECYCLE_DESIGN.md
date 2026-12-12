@@ -103,7 +103,20 @@ A refund is a separate `Refund` record linked to the `Payment`, with amount, rea
 
 A `Shipment` record belongs to one order. PLAN §H allows one warehouse per order in version one, so one order has at most one active shipment. Re-shipment after a failed delivery reuses the same record and appends attempts.
 
-States: `pending_pack → ready → handed_over → in_transit → delivered`, with `in_transit → attempt_failed → in_transit` (retry) or `attempt_failed → returning_to_warehouse → returned_to_warehouse`.
+The shipment has its own status, separate from `Order.status`. The order status is the customer-facing and reporting state; the shipment status tracks the carrier leg. The two are kept in step by the single transition service (§13), not by copying states between tables.
+
+Shipment states: `pending_pack → ready → handed_over → in_transit → delivered`, with `in_transit → attempt_failed → in_transit` (retry) or `attempt_failed → returning_to_warehouse → returned_to_warehouse`.
+
+Mapping to order states (proposed):
+
+| Shipment event | Order transition (§2.2) |
+|---|---|
+| `handed_over` | `packed → shipped` |
+| `attempt_failed` | `shipped → delivery_failed` |
+| retry after attempt failure | `delivery_failed → shipped` |
+| attempts exhausted, `returning_to_warehouse` | `delivery_failed → returning` |
+| `delivered` | `shipped → delivered` |
+| `returned_to_warehouse` | `returning → returned` |
 
 Each attempt is an append-only `DeliveryAttempt` with timestamp, outcome, reason and operator.
 
@@ -169,8 +182,8 @@ Technical constraints that apply regardless of those decisions:
 
 ### 9.1 Cancellation
 
-- Before `preparing`: the customer cancels directly. The current `cancel_order` already allows this.
-- From `preparing` onward: the customer submits a request; staff with `cancel_preparing_order` approve or reject. The current code allows staff cancellation but has no customer request object yet.
+- Current code (`orders/services.py::cancel_order`): a customer may cancel only their own order and only while it is `placed`. For `confirmed` or `preparing`, the actor needs `orders.cancel_preparing_order`. A customer therefore cannot cancel a confirmed order directly today.
+- Proposed: a customer may cancel while `placed`, as now. From `confirmed` onward the customer submits a cancellation request, and staff with `cancel_preparing_order` approve or reject it. No customer request object exists yet.
 - An approved cancellation releases reserved stock (existing `release_order_reservations`) and creates a refund request if money was received.
 
 ### 9.2 Return
@@ -237,7 +250,9 @@ A single generic transition endpoint is preferred over one endpoint per state, b
 | `Refund` | `id`, `payment` (FK), `order` (FK), `amount_toman` (> 0), `status`, `reason`, `requested_by`, `approved_by` (≠ `requested_by`), timestamps | Original payment remains unchanged. |
 | `OrderPackingCheck` | `id`, `order_item` (FK), `checked_by`, `checked_at`, `passed` | One row per line. |
 
-Each new table gets an immutability trigger, a permission set and migration tests, as the existing orders and payments tables do. Every migration is reversible and reviewed before it touches `medisa_db`.
+Each new table needs its own immutability trigger, which is new SQL and not something the Django models create. Follow the existing pattern in `orders/migrations/0004_order_sequence_and_integrity_triggers.py` and `payments/migrations/0003_payment_integrity_triggers.py`: a `RunSQL` with forward and reverse SQL. Each table also needs its permission set and migration tests. Every migration is reversible and reviewed before it touches `medisa_db`.
+
+Existing reference points that the new models must match: `Payment` (`payments/models.py`) uses UUID primary keys and `idempotency_key` uniqueness; `CODCollection` already implements append-only voiding with `voided_at`/`voided_by`/`void_reason` and a shape constraint. `Refund` should reuse that void-with-reason pattern rather than editing rows.
 
 ---
 

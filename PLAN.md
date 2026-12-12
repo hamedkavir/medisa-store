@@ -823,6 +823,7 @@ Migration `payments.0005_payment_initiation_safety` adds the initiation timestam
 ##### Phase 5.4E — Admin Verification
 - **Partially complete:** static review of permission codenames, the sensitive-reveal audit path and API paths found no mismatch.
 - **Not complete:** real-browser and runtime checks against a live backend. Blocked because no live backend or seeded staff account was available. Not claimed as done.
+- Prerequisites for the browser run (disposable database, staff accounts, exact permissions, test data, checks, owner decisions): `docs/PHASE_5_4E_BROWSER_VERIFICATION_PREREQUISITES.md`. Checklist only; nothing in it has been run.
 
 Django Admin remains a technical/support tool and does not replace the dedicated React administration interface.
 

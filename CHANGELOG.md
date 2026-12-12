@@ -7,6 +7,10 @@ Notable project changes are recorded here in reverse chronological order.
 ### Added
 - `.github/workflows/frontend-ci.yml`: runs `npm ci`, `npm run lint` and `npm run build` in `frontend/` on pull requests to `main`, on Node 22. PR #11.
 - `docs/PHASE_6_ORDER_SHIPPING_LIFECYCLE_DESIGN.md`: technical design for the order, payment, shipment, refund and return state machines, roles, shipping-method and cost proposals, delivery attempts, APIs and data models. Design only; the business decisions it depends on are listed for the owner and are not decided.
+- `docs/PHASE_5_4E_BROWSER_VERIFICATION_PREREQUISITES.md`: checklist for the Phase 5.4E real-browser run: a disposable database (never `medisa_db`), a dedicated staff account and a restricted second account, exact permission codenames, test data, and the checks to run. Contains no credentials. Checklist only; not run.
+
+### Corrected
+- The Phase 6 design now matches the code on customer cancellation: a customer may cancel only while `placed`; `confirmed` and `preparing` require `orders.cancel_preparing_order`. The shipment and order state mapping is stated explicitly, and new-model immutability triggers are described as new `RunSQL` migrations.
 
 ### Verification
 - PR #11 (`ci/frontend-verification`, commit `94a856b`): "Backend checks and tests" passed (run `48940252511`), and "Frontend lint and build" passed. This is the first CI verification of Phase 5.4D frontend code.
