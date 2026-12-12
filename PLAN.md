@@ -800,7 +800,7 @@ Migration `payments.0005_payment_initiation_safety` adds the initiation timestam
 
 #### Phase 5.4 — Dedicated React Administration Panel
 
-**Status: In progress — Phase 5.4A and 5.4B are complete; Phase 5.4C Admin Foundation is complete; Phase 5.4D is next.**
+**Status: In progress — Phase 5.4A and 5.4B are complete; Phase 5.4C Admin Foundation is complete; Phase 5.4D is merged (PR #10) with CI-verified frontend build and lint; Phase 5.4E runtime verification is pending.**
 
 ##### Phase 5.4A — Staff Architecture
 - **Completed:** staff authentication, exact permissions, sensitive-data audit, and independent staff sign-in throttling.
@@ -816,11 +816,13 @@ Migration `payments.0005_payment_initiation_safety` adds the initiation timestam
 - **Verification:** operator-reported frontend lint/build/diff checks and manual browser checks passed. PR #9 made no backend, model, migration, database, or authentication-architecture changes.
 
 ##### Phase 5.4D — Admin Operational Modules
-- **Next:** implement product/catalog, taxonomy, variants/media, warehouse/inventory, order/payment/card-transfer, and customer/address administration using the existing APIs and approved permissions.
+- **Merged through PR #10 (`1fc96ed`):** product/catalog, taxonomy, variants/media, warehouse/inventory and transfers, order/payment/card-transfer, and customer/address screens, using the existing APIs and permissions.
+- **Verified in CI (PR #11, commit `94a856b`):** `npm run lint` and `npm run build` passed. Backend CI also passed on that commit.
 - Do not invent roles, permissions, dashboard metrics, or business workflows.
 
 ##### Phase 5.4E — Admin Verification
-- **Planned:** verify access/security boundaries and operational workflows with isolated backend tests and real-browser integration checks.
+- **Partially complete:** static review of permission codenames, the sensitive-reveal audit path and API paths found no mismatch.
+- **Not complete:** real-browser and runtime checks against a live backend. Blocked because no live backend or seeded staff account was available. Not claimed as done.
 
 Django Admin remains a technical/support tool and does not replace the dedicated React administration interface.
 
@@ -835,7 +837,9 @@ The supplied Word record approves first-version design scope for:
 - Financial reports, operating expenses, supplier balances, and role-scoped exports.
 - System logs, backups, recovery testing, customer account-security workflows, sensitive-data access/export restrictions, and security-alert governance.
 
-These are approved design requirements, not implementation evidence or permission to modify code/data. Specific gateway/shipping providers, third-party integrations, hosting topology, production deployment and remaining technical acceptance criteria are still open and require separate review/approval.
+These are approved design requirements, not implementation evidence or permission to modify code/data.
+
+Technical design (design only, not implementation): `docs/PHASE_6_ORDER_SHIPPING_LIFECYCLE_DESIGN.md`. It covers the order, payment, shipment, refund and return state machines, roles, shipping-method and cost proposals, delivery attempts, APIs and database models. Business decisions that the owner must make are listed in its section 12 and are not decided there. Specific gateway/shipping providers, third-party integrations, hosting topology, production deployment and remaining technical acceptance criteria are still open and require separate review/approval.
 
 ### Phase 7 — Post-launch Improvements and Scale
 
